@@ -1,0 +1,68 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
+
+  ts/client:
+    dependencies:
+      '@babylonjs/core':
+        specifier: ^9.40.0
+        version: 9.40.0
+      '@babylonjs/loaders':
+        specifier: ^9.40.0
+        version: 9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)
+      lib:
+        specifier: workspace:*
+        version: link:../lib
+      server:
+        specifier: workspace:*
+        version: link:../server
+
+  ts/lib: {}
+
+  ts/server:
+    dependencies:
+      lib:
+        specifier: workspace:*
+        version: link:../lib
+
+packages:
+
+  '@babylonjs/core@9.40.0':
+    resolution: {integrity: sha512-XWjjp31lrA7Oer6OmMdgoQ8Fs1Zwd9NJFhz8m4J/BX84oJ+gmzPaMQbjl2n5bQR0zwk11CFEyAleBonMw8GF3w==}
+
+  '@babylonjs/loaders@9.40.0':
+    resolution: {integrity: sha512-Tp91AhdU7nPq1kX+UASKxr4i3kx/SflDSWe6BxhL6YmfTCPKtHJeHW2XRL9wxx5TqLEVitkmbptkbZKxZ3e1aw==}
+    peerDependencies:
+      '@babylonjs/core': ^9.0.0
+      babylonjs-gltf2interface: ^9.0.0
+
+  babylonjs-gltf2interface@9.40.0:
+    resolution: {integrity: sha512-U2LT67PIHym+lzPEASmxomLbX0YhNZdOAZWgsycr0U0XkRTAyySgc4jVfsL9bUBmIxdzFK0mDwLYp8gR8+Kz7A==}
+
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+snapshots:
+
+  '@babylonjs/core@9.40.0': {}
+
+  '@babylonjs/loaders@9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)':
+    dependencies:
+      '@babylonjs/core': 9.40.0
+      babylonjs-gltf2interface: 9.40.0
+
+  babylonjs-gltf2interface@9.40.0: {}
+
+  playwright-core@1.66.1: {}

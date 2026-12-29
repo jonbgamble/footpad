@@ -1,0 +1,22 @@
+{
+  "name": "build",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12"
+  },
+  "dependencies": {
+    "@types/micromatch": "4.0.10",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "fast-glob": "3.3.3",
+    "json-stringify-pretty-compact": "4.0.0",
+    "micromatch": "4.0.8",
+    "picocolors": "^1.1.1",
+    "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "dev": "node --no-warnings src/main.ts $@"
+  }
+}

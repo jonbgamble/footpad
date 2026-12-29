@@ -1,0 +1,224 @@
+import type { Animation } from '@babylonjs/core/Animations/animation';
+import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Scene } from '@babylonjs/core/scene';
+import '@babylonjs/loaders/glTF/2.0';
+import { assetUrl } from './asset';
+
+const BLEND_SPEED = 0.15;
+
+export interface StaticMeshInstance {
+  readonly root: TransformNode;
+  readonly meshes: readonly AbstractMesh[];
+  dispose(): void;
+}
+
+export interface RigInstance {
+  readonly root: TransformNode;
+  readonly meshes: readonly AbstractMesh[];
+  readonly clips: ReadonlyMap<string, AnimationGroup>;
+  getNode(boneName: string): TransformNode | undefined;
+  play(clipName: string, loop?: boolean): boolean;
+  pose(clipName: string, frame?: number): void;
+  dispose(): void;
+}
+
+/**
+ * Reusable glTF character + shared animation library.
+ * Loads character meshes and animation-only clips once per Scene, then instantiates
+ * independent unit rigs and retargets shared clips by bone/node name without duplicating keyframes.
+ */
+export class RigLibrary {
+  private readonly containers = new Map<string, Promise<AssetContainer>>();
+
+  constructor(private readonly scene: Scene) {
+    scene.onDisposeObservable.addOnce(() => this.dispose());
+  }
+
+  private load(url: string): Promise<AssetContainer> {
+    let pending = this.containers.get(url);
+    if (!pending) {
+      pending = LoadAssetContainerAsync(url, this.scene, {
+        pluginOptions: {
+          gltf: {
+            preprocessUrlAsync: async (rawUrl, rootUrl) => {
+              if (rootUrl && rawUrl.startsWith(rootUrl)) {
+                const rel = rawUrl.slice(rootUrl.length);
+                if (rel.startsWith('textures/')) return assetUrl(rel);
+              }
+              return rawUrl;
+            },
+          },
+        },
+      });
+      this.containers.set(url, pending);
+    }
+    return pending;
+  }
+
+  async instantiate(
+    unitId: string,
+    characterUrl: string,
+    clipUrls: Record<string, string>,
+  ): Promise<RigInstance> {
+    const clipEntries = Object.entries(clipUrls);
+    const [charContainer, ...animContainers] = await Promise.all([
+      this.load(characterUrl),
+      ...clipEntries.map(([, url]) => this.load(url)),
+    ]);
+
+    const prefix = `${unitId}:`;
+    const instantiated = charContainer.instantiateModelsToScene(
+      (name) => `${prefix}${name}`,
+      false,
+      { doNotInstantiate: true },
+    );
+
+    const root = new TransformNode(`actor-${unitId}`, this.scene);
+    for (const node of instantiated.rootNodes) node.parent = root;
+
+    const nodesByName = new Map<string, TransformNode>();
+    for (const child of root.getChildTransformNodes(false)) {
+      const sourceName = child.name.startsWith(prefix) ? child.name.slice(prefix.length) : child.name;
+      nodesByName.set(sourceName, child);
+    }
+
+    const clips = new Map<string, AnimationGroup>();
+    clipEntries.forEach(([clipName], i) => {
+      const container = animContainers[i];
+      const source = container?.animationGroups[0];
+      if (!source) return;
+      const retargeted = retargetClip(source, container, `${prefix}${clipName}`, this.scene, nodesByName);
+      clips.set(clipName, retargeted);
+    });
+
+    const meshes = root.getChildMeshes(false);
+    let active: AnimationGroup | undefined;
+
+    return {
+      root,
+      meshes,
+      clips,
+      getNode(boneName) {
+        return nodesByName.get(boneName);
+      },
+      play(clipName, loop = true) {
+        const next = clips.get(clipName);
+        if (!next) return false;
+        if (active === next && next.isPlaying) return true;
+        active?.stop();
+        next.start(loop, 1, next.from, next.to, false);
+        active = next;
+        return true;
+      },
+      pose(clipName, frame) {
+        const clip = clips.get(clipName);
+        if (!clip) return;
+        active?.stop();
+        clip.start(false, 1, clip.from, clip.to, false);
+        clip.goToFrame(frame ?? clip.from);
+        clip.pause();
+        active = clip;
+      },
+      dispose() {
+        for (const clip of clips.values()) clip.dispose();
+        clips.clear();
+        instantiated.dispose();
+        root.dispose();
+      },
+    };
+  }
+
+  async instantiateStatic(id: string, url: string): Promise<StaticMeshInstance> {
+    const container = await this.load(url);
+    const instantiated = container.instantiateModelsToScene(
+      (name) => `${id}:${name}`,
+      false,
+      { doNotInstantiate: true },
+    );
+    const root = new TransformNode(`prop-${id}`, this.scene);
+    for (const node of instantiated.rootNodes) node.parent = root;
+    const meshes = root.getChildMeshes(false);
+    return {
+      root,
+      meshes,
+      dispose() {
+        instantiated.dispose();
+        root.dispose();
+      },
+    };
+  }
+
+  dispose(): void {
+    for (const pending of this.containers.values()) {
+      pending.then((c) => c.dispose()).catch(() => {});
+    }
+    this.containers.clear();
+  }
+}
+
+function retargetClip(
+  source: AnimationGroup,
+  sourceContainer: AssetContainer,
+  name: string,
+  scene: Scene,
+  nodesByName: Map<string, TransformNode>,
+): AnimationGroup {
+  const group = new AnimationGroup(name, scene);
+
+  const targetHips = findHipsNode(nodesByName.values());
+  const sourceHips = findHipsNode(sourceContainer.transformNodes);
+  const hipsScale =
+    targetHips && sourceHips && Math.abs(sourceHips.position.y) > 1e-4
+      ? targetHips.position.y / sourceHips.position.y
+      : 1;
+
+  for (const { animation, target } of source.targetedAnimations) {
+    const targetName = (target as { name?: string } | null)?.name;
+    if (!targetName) continue;
+
+    if (animation.targetProperty === 'rotationQuaternion' || animation.targetProperty === 'rotation') {
+      const mapped = nodesByName.get(targetName);
+      if (mapped) {
+        animation.enableBlending = true;
+        animation.blendingSpeed = BLEND_SPEED;
+        group.addTargetedAnimation(animation, mapped);
+      }
+    } else if (animation.targetProperty === 'position' && isHipsName(targetName)) {
+      const mapped = nodesByName.get(targetName) ?? targetHips;
+      if (mapped) {
+        const anim = Math.abs(hipsScale - 1) > 1e-3 ? scalePositionAnimation(animation, hipsScale) : animation;
+        anim.enableBlending = true;
+        anim.blendingSpeed = BLEND_SPEED;
+        group.addTargetedAnimation(anim, mapped);
+      }
+    }
+  }
+  return group;
+}
+
+function isHipsName(name: string): boolean {
+  return name === 'Hips' || name.endsWith(':Hips');
+}
+
+function findHipsNode(nodes: Iterable<TransformNode>): TransformNode | undefined {
+  for (const node of nodes) {
+    if (isHipsName(node.name)) return node;
+  }
+  return undefined;
+}
+
+function scalePositionAnimation(source: Animation, factor: number): Animation {
+  const cloned = source.clone();
+  cloned.setKeys(
+    source.getKeys().map((k) => ({
+      ...k,
+      value: (k.value as Vector3).scale(factor),
+    })),
+  );
+  return cloned;
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+www/js/
+www/hashed/
+www/npm/
+ts/*/tsconfig.tsbuildinfo
+ts/.build/build/
+ts/.build/instance.lock
+
+.DS_Store
+._*

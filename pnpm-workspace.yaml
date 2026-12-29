@@ -1,0 +1,5 @@
+packages:
+  - 'ts/*'
+  - '!ts/.build'
+allowBuilds:
+  esbuild: true

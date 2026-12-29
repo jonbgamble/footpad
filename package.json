@@ -1,0 +1,15 @@
+{
+  "name": "footpad",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "./ts/build -wd",
+    "build": "./ts/build",
+    "watch": "./ts/build -w",
+    "typecheck": "./ts/build --tsc"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

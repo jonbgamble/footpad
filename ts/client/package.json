@@ -1,0 +1,33 @@
+{
+  "name": "client",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "lib": "workspace:*",
+    "server": "workspace:*",
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0"
+  },
+  "build": {
+    "bundle": [
+      "src/client.main.ts",
+      "src/client.shard.worker.ts"
+    ],
+    "hash": [
+      "/www/css/**",
+      "/www/meshes/**",
+      "/www/animations/**",
+      "/www/textures/**"
+    ]
+  },
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": {
+        "source": "./src/*.ts",
+        "default": "./dist/*.js"
+      }
+    }
+  }
+}

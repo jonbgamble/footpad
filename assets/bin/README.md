@@ -1,0 +1,68 @@
+# Asset Pipeline
+
+Offline source assets and conversion scripts under `assets/` that produce client-ready [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) (`.glb`) and `.webp` outputs under `www/`.
+
+## Layout & 3-Way Split
+
+Respect the mirrored layout between offline sources (`assets/`) and client-served outputs (`www/`): meshes, textures, and animation clips are kept separate so characters and gear sharing the canonical skeleton reuse one animation library and runtime code assigns/composites textures freely. Unsplit multi-part sources and reference images live in `assets/inbox/`.
+
+## Prerequisites
+
+- **Blender** on `PATH` (e.g. `~/bin/blender`)
+- Node.js (runs `convert-asset.mjs`, zero extra npm deps)
+
+## Exporting from Mixamo
+
+Download from [Mixamo](https://www.mixamo.com/) with:
+
+- **Format:** `FBX Binary (.fbx)`
+- **In Place:** **Checked** (runtime drives unit translation; root motion otherwise drifts off-position)
+- **FPS:** `30`, **Keyframe Reduction:** `none`
+- **Skin:** `With Skin` for character/outfit meshes; `Without Skin` for additional animation clips.
+
+## Usage
+
+Run from anywhere (outputs write into `www/`):
+
+```sh
+node assets/bin/convert-asset.mjs <input> --inspect
+node assets/bin/convert-asset.mjs <input> --mesh <name> [--anim <name>]
+node assets/bin/convert-asset.mjs <input> --anim <name>
+node assets/bin/convert-asset.mjs <input> --uv-template <out.svg>
+```
+
+Flags:
+
+- `--inspect` — print mesh stats (verts/tris/meter bounds/UVs/materials), armature bones & Hips height, images, and actions.
+- `--mesh <name>` (alias `--character`) — strips animations, resets to rest pose, applies scale/rotation to 1:1 meters, extracts images to `www/textures/*.webp`, strips baked image nodes, and writes `www/meshes/<name>.glb`.
+- `--anim <name>` — strips meshes/materials, normalizes armature scale (scaling bone location keyframes to meters), renames the action, and writes `www/animations/<name>.glb`.
+- `--uv-template <out.svg>` — writes a 1024×1024 UV wireframe SVG color-coded by dominant bone region (head = yellow, torso/arms = cyan, legs/feet = magenta).
+- `--no-textures` — skip extracting embedded textures.
+- `--embed-textures` — embed WebP textures inside the exported `.glb`.
+- `--webp-quality <1-100>` — WebP quality (default `90`).
+
+## Runtime Integration
+
+- **`src/lib/rig.ts` (`RigLibrary`)** caches each character and animation `.glb` once per scene via Babylon's `LoadAssetContainerAsync`, instantiates independent unit skeletons (`instantiateModelsToScene`), and retargets shared `AnimationGroup` clips by bone/node name while sharing keyframe buffers across units.
+- **`src/lib/playback.ts` (`UnitActor` / `UnitActorFactory`)** is the rendering seam between tactical playback and character visuals.
+- **`src/lib/stub-maria.ts`** is the isolated throw-away binding for the Maria J J Ong prototype.
+
+## UVs, Textures & Modular Gear Strategy
+
+Texture PNGs contain no layout metadata—each mesh vertex stores normalized UV coordinates `(u, v) ∈ [0, 1]²` (`TEXCOORD_0` in glTF), and the GPU interpolates them across triangles to sample diffuse, normal, and specular maps in lockstep. Maria uses a single combined atlas only because she is a monolithic stub mesh.
+
+To avoid baking a texture permutation for every clothing/armor combination:
+
+1. **Per-slot modular meshes (primary strategy):** Split characters into independent meshes (`head`, `torso`, `legs`, `boots`, `helm`, `cloak`, `weapon`) all skinned to the **same canonical skeleton** (or parented to bone nodes for rigid items). Each slot uses the full `[0, 1]²` UV space of its own texture; swapping gear swaps the slot's mesh/material with zero atlas regeneration and plays nicely with AI-generated pieces.
+2. **Mask-based tinting (color/faction variants):** Pair a slot's base texture with an RGB channel mask (e.g. R = cloth, G = trim, B = leather) and tint in a shader or once on a `<canvas>` so one mesh/texture supports arbitrary dyes and faction liveries.
+3. **Runtime atlas compositing (optional optimization):** If draw calls ever matter for painted-on body clothing, assign fixed UV quadrants on a shared body mesh and composite equipped slot PNGs onto a Babylon `DynamicTexture` at spawn.
+
+## References
+
+- [glTF 2.0 Specification (Khronos)](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+- [Babylon.js glTF / GLB Loader (`@babylonjs/loaders`)](https://doc.babylonjs.com/features/featuresDeepDive/importers/glTF)
+- [Babylon.js Asset Containers](https://doc.babylonjs.com/features/featuresDeepDive/importers/assetContainers)
+- [Babylon.js Animation Groups](https://doc.babylonjs.com/features/featuresDeepDive/animation/groupAnimations)
+- [Babylon.js Dynamic Textures](https://doc.babylonjs.com/features/featuresDeepDive/materials/using/dynamicTexture)
+- [Open Asset Import Library (Assimp)](https://github.com/assimp/assimp)
+- [Mixamo](https://www.mixamo.com/)
