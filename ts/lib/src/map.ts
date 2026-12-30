@@ -1,4 +1,4 @@
-import type { Vec3 } from './protocol.ts';
+import type { Vec3 } from './math.ts';
 
 // Bitmask controlling how a tactical collider interacts with gameplay queries.
 export const TacticalLayer = {

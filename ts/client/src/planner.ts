@@ -3,33 +3,46 @@ import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/poin
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
-import { simulateManeuver } from 'lib/maneuver';
-import type { MissionState, MovePace, PlannedAction, UnitId } from 'lib/protocol';
+import { ENV_OWNER_ID, type MissionState, type MovePace, type PlannedAction, type UnitId } from 'lib/gameJunk';
+import { metersPerAp, resolveClampedMove, simulateManeuver } from 'lib/maneuver';
+import { roundVec3, type Vec3 } from 'lib/math';
+import { samplePathIntervals } from 'lib/pathfind';
+import { unitToVolume } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 import type { Playback } from './playback';
 import type { Player } from './player';
 
 const RING_Y = 0.03;
+const PATH_Y = 0.09;
 const RING_SPIN_RAD_S = 0.55;
+const ARROW_HEAD_LEN = 0.42;
+const ARROW_HEAD_HALF_W = 0.2;
 
 type SelectionListener = (unitId: UnitId | undefined) => void;
 
 /**
  * Tactical board planning interface:
- * - Click a unit to select it (animated alpha dashed ring on the ground)
- * - Click the board to turn and walk the selected unit there (Shift+Click queues without committing)
+ * - Click a player unit to select it (animated alpha dashed ring on the ground)
+ * - Click the board to preview the clamped path as a thin white arrow with AP boundary pips
  */
 export class Planner {
   private readonly listeners = new Set<SelectionListener>();
   private readonly pickProxies = new Map<UnitId, Mesh>();
   private readonly selectRing: Mesh;
   private readonly selectMat: StandardMaterial;
-  private readonly targetRing: Mesh;
+  private readonly pipMat: StandardMaterial;
+  private pathLine?: LinesMesh;
+  private pathHead?: LinesMesh;
+  private pathPips: Mesh[] = [];
   private readonly pointerObs: Observer<PointerInfo>;
   private readonly renderObs: Observer<Scene>;
   private readonly unsubPlayer: () => void;
@@ -51,15 +64,15 @@ export class Planner {
     this.selectMat = select.mat;
     this.selectRing.isVisible = false;
 
-    const target = createDashedRing('move-target-ring', 0.55, '#fbbf24', 8, false, scene);
-    this.targetRing = target.mesh;
-    this.targetRing.isVisible = false;
+    this.pipMat = new StandardMaterial('path-pip-mat', scene);
+    this.pipMat.emissiveColor = Color3.White();
+    this.pipMat.disableLighting = true;
 
     this.unsubPlayer = player.subscribe((snap) => this.syncMission(snap.mission));
 
     this.pointerObs = scene.onPointerObservable.add((info) => {
       if (info.type === PointerEventTypes.POINTERTAP && info.event.button === 0) {
-        this.handleTap(info.event.shiftKey);
+        this.handleTap();
       }
     });
 
@@ -67,22 +80,23 @@ export class Planner {
       const dt = scene.getEngine().getDeltaTime() / 1000;
       this.elapsedS += dt;
 
-      const root = this.selectedId ? this.playback.getActorRoot(this.selectedId) : undefined;
+      const mission = this.player.snapshot.mission;
+      const root =
+        mission?.turn === 'player' && this.selectedId
+          ? this.playback.getActorRoot(this.selectedId)
+          : undefined;
       this.selectRing.isVisible = Boolean(root);
       if (root) {
         this.selectRing.position.set(root.position.x, root.position.y + RING_Y, root.position.z);
         this.selectRing.rotation.y += RING_SPIN_RAD_S * dt;
         this.selectMat.alpha = 0.72 + Math.sin(this.elapsedS * 3.5) * 0.2;
       }
-
-      if (this.targetRing.isVisible) {
-        this.targetRing.rotation.y -= RING_SPIN_RAD_S * 1.4 * dt;
-      }
     });
   }
 
   setWorld(world: TacticalWorld | undefined): void {
     this.world = world;
+    this.syncPathPreview(this.player.snapshot.mission);
   }
 
   get pace(): MovePace {
@@ -113,10 +127,91 @@ export class Planner {
     this.unsubPlayer();
     this.playback.scene.onPointerObservable.remove(this.pointerObs);
     this.playback.scene.onBeforeRenderObservable.remove(this.renderObs);
+    this.clearPathPreview();
     for (const proxy of this.pickProxies.values()) proxy.dispose();
     this.pickProxies.clear();
     this.selectRing.dispose(false, true);
-    this.targetRing.dispose(false, true);
+    this.pipMat.dispose();
+  }
+
+  private clearPathPreview(): void {
+    this.pathLine?.dispose();
+    this.pathLine = undefined;
+    this.pathHead?.dispose();
+    this.pathHead = undefined;
+    for (const pip of this.pathPips) pip.dispose();
+    this.pathPips = [];
+  }
+
+  private syncPathPreview(mission: MissionState | undefined): void {
+    this.clearPathPreview();
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player' || mission.plan.length === 0) {
+      return;
+    }
+    const sim = simulateManeuver(mission.units, mission.plan, this.world);
+    if (!sim.ok) return;
+    const move = sim.resolved.find((r) => r.kind === 'move');
+    if (!move || move.points.length < 2) return;
+    const unit = mission.units.find((u) => u.id === move.action.unitId);
+    if (!unit) return;
+
+    const { scene } = this.playback;
+    const liftY = (pt: Vec3) => (this.world?.sampleGround(pt.x, pt.z, pt.y)?.y ?? pt.y) + PATH_Y;
+
+    // Subdivide path slightly so the line hugs heightfield terrain smoothly.
+    const linePts: Vector3[] = [];
+    for (let i = 1; i < move.points.length; i++) {
+      const a = move.points[i - 1]!;
+      const b = move.points[i]!;
+      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.ceil(segLen / 0.5));
+      for (let s = i === 1 ? 0 : 1; s <= steps; s++) {
+        const t = s / steps;
+        const x = a.x + (b.x - a.x) * t;
+        const z = a.z + (b.z - a.z) * t;
+        const y = a.y + (b.y - a.y) * t;
+        linePts.push(new Vector3(x, liftY({ x, y, z }), z));
+      }
+    }
+
+    this.pathLine = CreateLines('path-preview-line', { points: linePts }, scene);
+    this.pathLine.color = Color3.White();
+    this.pathLine.isPickable = false;
+
+    const last = linePts[linePts.length - 1]!;
+    const prev = move.points[move.points.length - 2]!;
+    const rawLast = move.points[move.points.length - 1]!;
+    const dx = rawLast.x - prev.x;
+    const dz = rawLast.z - prev.z;
+    const segLen = Math.hypot(dx, dz) || 1;
+    const fx = dx / segLen;
+    const fz = dz / segLen;
+    const rx = -fz;
+    const rz = fx;
+    const headBaseX = last.x - fx * ARROW_HEAD_LEN;
+    const headBaseZ = last.z - fz * ARROW_HEAD_LEN;
+    const left = new Vector3(
+      headBaseX - rx * ARROW_HEAD_HALF_W,
+      liftY({ x: headBaseX - rx * ARROW_HEAD_HALF_W, y: rawLast.y, z: headBaseZ - rz * ARROW_HEAD_HALF_W }),
+      headBaseZ - rz * ARROW_HEAD_HALF_W,
+    );
+    const right = new Vector3(
+      headBaseX + rx * ARROW_HEAD_HALF_W,
+      liftY({ x: headBaseX + rx * ARROW_HEAD_HALF_W, y: rawLast.y, z: headBaseZ + rz * ARROW_HEAD_HALF_W }),
+      headBaseZ + rz * ARROW_HEAD_HALF_W,
+    );
+    this.pathHead = CreateLines('path-preview-head', { points: [left, last, right] }, scene);
+    this.pathHead.color = Color3.White();
+    this.pathHead.isPickable = false;
+
+    // Place small white pips at each AP boundary along the path.
+    for (const pt of samplePathIntervals(move.points, metersPerAp(unit, move.pace))) {
+      const pip = CreateSphere(`path-pip-${this.pathPips.length}`, { diameter: 0.16, segments: 8 }, scene);
+      pip.position.set(pt.x, liftY(pt), pt.z);
+      pip.material = this.pipMat;
+      pip.isPickable = false;
+      this.pathPips.push(pip);
+    }
   }
 
   private syncMission(mission: MissionState | undefined): void {
@@ -129,7 +224,8 @@ export class Planner {
     }
 
     if (mission) {
-      for (const unit of mission.units) {
+      const playerUnits = mission.units.filter((u) => u.ownerId !== ENV_OWNER_ID);
+      for (const unit of playerUnits) {
         if (this.pickProxies.has(unit.id)) continue;
         const root = this.playback.getActorRoot(unit.id);
         if (!root) continue;
@@ -146,20 +242,17 @@ export class Planner {
         this.pickProxies.set(unit.id, proxy);
       }
 
-      if (!this.selectedId || !activeIds.has(this.selectedId)) {
-        this.selectUnit(mission.units[0]?.id);
-      }
-
-      if (mission.phase === 'planning' && mission.plan.length === 0) {
-        this.targetRing.isVisible = false;
+      if (!this.selectedId || !playerUnits.some((u) => u.id === this.selectedId)) {
+        this.selectUnit(playerUnits[0]?.id);
       }
     } else {
       this.selectUnit(undefined);
-      this.targetRing.isVisible = false;
     }
+
+    this.syncPathPreview(mission);
   }
 
-  private handleTap(queueOnly: boolean): void {
+  private handleTap(): void {
     const { scene } = this.playback;
     const pick = scene.pick(
       scene.pointerX,
@@ -178,28 +271,23 @@ export class Planner {
     if (!this.playback.isWalkableMesh(pick.pickedMesh) || !pick.pickedPoint || !this.selectedId) return;
 
     const mission = this.player.snapshot.mission;
-    if (!mission || mission.phase !== 'planning') return;
-    const unit = mission.units.find((u) => u.id === this.selectedId);
-    if (!unit) return;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
+    const unit = mission.units.find((u) => u.id === this.selectedId && u.ownerId !== ENV_OWNER_ID);
+    if (!unit || unit.ap <= 0) return;
 
-    const x = Math.round(pick.pickedPoint.x * 100) / 100;
-    const z = Math.round(pick.pickedPoint.z * 100) / 100;
-    const ground = this.world?.sampleGround(x, z, pick.pickedPoint.y);
-    const y = Math.round((ground?.y ?? pick.pickedPoint.y) * 100) / 100;
-    const to = { x, y, z };
+    const pt = roundVec3(pick.pickedPoint);
+    const ground = this.world?.sampleGround(pt.x, pt.z, pt.y);
+    const target = ground ? roundVec3({ x: pt.x, y: ground.y, z: pt.z }) : pt;
+    const volumes = mission.units.map(unitToVolume);
+    const clamped = resolveClampedMove(unit, unit.position, target, unit.ap, this.currentPace, this.world, volumes);
+    if (!clamped) return;
 
     const action: PlannedAction =
       this.currentPace === 'walk'
-        ? { unitId: unit.id, kind: 'move', to }
-        : { unitId: unit.id, kind: 'move', to, pace: this.currentPace };
+        ? { unitId: unit.id, kind: 'move', to: clamped.to }
+        : { unitId: unit.id, kind: 'move', to: clamped.to, pace: this.currentPace };
 
-    const sim = simulateManeuver(mission.units, [...mission.plan, action], this.world);
-    if (!sim.ok) return;
-
-    const dest = sim.finalPositions.get(unit.id) ?? to;
-    this.targetRing.position.set(dest.x, dest.y + RING_Y, dest.z);
-    this.targetRing.isVisible = true;
-    this.player.queueAction(action, !queueOnly);
+    this.player.setPlan([action], false);
   }
 }
 

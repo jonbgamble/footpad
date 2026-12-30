@@ -1,4 +1,7 @@
-import type { MovePace, PlannedAction, PlayerId, UnitId, UnitState, Vec3 } from './protocol.ts';
+import { getAbilityDef } from './ability.ts';
+import type { MovePace, PlannedAction, PlayerId, UnitId, UnitState } from './gameJunk.ts';
+import { dist3, type Vec3 } from './math.ts';
+import { findClampedPath, type ClampedPath } from './pathfind.ts';
 import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from './tacticalWorld.ts';
 import type { TacticalWorld, UnitVolume } from './world.ts';
 
@@ -24,8 +27,40 @@ export function moveApCost(
   return Math.max(1, Math.ceil((distance - 1e-3) / metersPerAp(unit, pace)));
 }
 
-export function abilityApCost(_abilityId: string): number {
-  return 1;
+export interface ClampedMove extends ClampedPath {
+  apCost: number;
+}
+
+/**
+ * Resolves a move toward `target`, clamping to the closest reachable destination
+ * when `target` is farther than the unit's available AP allows.
+ */
+export function resolveClampedMove(
+  unit: Pick<UnitState, 'id' | 'moveRate'>,
+  from: Vec3,
+  target: Vec3,
+  availableAp: number,
+  pace: MovePace,
+  world?: TacticalWorld,
+  volumes?: readonly UnitVolume[],
+): ClampedMove | undefined {
+  if (availableAp <= 0) return undefined;
+  const maxDist = availableAp * metersPerAp(unit, pace);
+  const path = findClampedPath(
+    from,
+    target,
+    maxDist,
+    unit.id,
+    DEFAULT_UNIT_RADIUS,
+    DEFAULT_UNIT_HEIGHT,
+    world,
+    volumes,
+  );
+  if (!path) return undefined;
+  return {
+    ...path,
+    apCost: Math.min(availableAp, moveApCost(path.length, unit, pace)),
+  };
 }
 
 export type ResolvedAction =
@@ -188,12 +223,24 @@ export function simulateManeuver(
         });
       }
     } else {
-      const apCost = abilityApCost(action.abilityId);
-      if (apCost > sim.ap) {
+      const def = getAbilityDef(action.abilityId);
+      if (def.apCost > sim.ap) {
         return { ok: false, error: `Insufficient AP for ${sim.unit.name}`, actionIndex: i };
       }
-      sim.ap -= apCost;
-      resolved.push({ kind: 'ability', action, apCost });
+      if (def.requiresTarget && !action.targetUnitId) {
+        return { ok: false, error: `${action.abilityId} requires a target unit`, actionIndex: i };
+      }
+      if (action.targetUnitId) {
+        const target = simById.get(action.targetUnitId);
+        if (!target) {
+          return { ok: false, error: `Unknown target ${action.targetUnitId}`, actionIndex: i };
+        }
+        if (def.range !== undefined && dist3(sim.pos, target.pos) > def.range + 1e-3) {
+          return { ok: false, error: `${target.unit.name} is out of range`, actionIndex: i };
+        }
+      }
+      sim.ap -= def.apCost;
+      resolved.push({ kind: 'ability', action, apCost: def.apCost });
     }
   }
 

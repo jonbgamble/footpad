@@ -3,7 +3,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { MapRenderer } from 'client/mapRenderer';
 import type { TerrainDef, ZoneKind } from 'lib/map';
-import type { Vec3 } from 'lib/protocol';
+import type { Vec3 } from 'lib/math';
 import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
 import type { MapOverlay } from './mapOverlay';
 import type { MapStore } from './mapStore';

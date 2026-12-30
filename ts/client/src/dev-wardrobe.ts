@@ -9,7 +9,7 @@ import { createAppearanceActorFactory, type AppearanceCatalog } from './appearan
 import type { Planner } from './planner';
 import type { Playback, UnitActorFactory } from './playback';
 import type { Player } from './player';
-import type { UnitAppearance, UnitId } from 'lib/protocol';
+import type { UnitAppearance, UnitId } from 'lib/gameJunk';
 
 const SHARED_CLIPS = {
   walk: 'anim/unit.humanoid-walk.anim.glb',

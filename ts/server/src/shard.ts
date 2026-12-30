@@ -1,18 +1,21 @@
+import {
+  ENV_OWNER_ID,
+  type MissionId,
+  type MissionState,
+  type PlannedAction,
+  type PlayerId,
+  type SafehouseState,
+  type TavernPosting,
+  type UnitState,
+} from 'lib/gameJunk';
 import { simulateManeuver } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
 import type {
   ClientMessage,
-  MissionId,
-  MissionState,
-  PlannedAction,
   PlaybackStep,
-  PlayerId,
   SafehouseCommand,
-  SafehouseState,
   ShardMessage,
   TavernCommand,
-  TavernPosting,
-  UnitState,
 } from 'lib/protocol';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
@@ -27,6 +30,7 @@ export interface ShardConfig {
   resolveMap?: MapResolver;
   createUnits?: (ownerId: PlayerId, map?: MapDef) => UnitState[];
   createSafehouse?: (ownerId: PlayerId) => SafehouseState;
+  planEnvTurn?: (session: MissionSession) => PlannedAction[];
   evaluateInterrupt?: (
     session: MissionSession,
     unit: UnitState,
@@ -91,6 +95,9 @@ export class ShardServer {
       case 'mission.commitPlan':
         this.handleMissionCommitPlan(playerId, msg.missionId);
         break;
+      case 'mission.endTurn':
+        this.handleMissionEndTurn(playerId, msg.missionId);
+        break;
       case 'mission.resolveInterrupt':
         this.handleMissionResolveInterrupt(playerId, msg.missionId, msg.promptId, msg.actions);
         break;
@@ -127,6 +134,7 @@ export class ShardServer {
       id,
       mapId: resolved?.map.id,
       phase: 'planning',
+      turn: 'player',
       units,
       plan: [],
     };
@@ -140,12 +148,8 @@ export class ShardServer {
    * and require all `session.participants` to ready-up before `handleMissionCommitPlan` executes.
    */
   protected handleMissionUpdatePlan(playerId: PlayerId, missionId: MissionId, plan: PlannedAction[]): void {
-    const session = this.requireMission(playerId, missionId);
+    const session = this.requirePlayerPlanning(playerId, missionId, 'edit plan');
     if (!session) return;
-    if (session.state.phase !== 'planning') {
-      this.send(playerId, { type: 'error', message: `Cannot edit plan during ${session.state.phase}` });
-      return;
-    }
     const err = this.validateActions(session, playerId, plan);
     if (err) {
       this.send(playerId, { type: 'error', message: err });
@@ -156,15 +160,34 @@ export class ShardServer {
   }
 
   protected handleMissionCommitPlan(playerId: PlayerId, missionId: MissionId): void {
-    const session = this.requireMission(playerId, missionId);
+    const session = this.requirePlayerPlanning(playerId, missionId, 'commit plan');
     if (!session) return;
-    if (session.state.phase !== 'planning') {
-      this.send(playerId, { type: 'error', message: `Cannot commit plan during ${session.state.phase}` });
-      return;
-    }
     const actions = session.state.plan;
     session.state.plan = [];
     this.runPlayback(session, actions);
+  }
+
+  // Single-player shortcut: multiplayer will require a party-wide end-turn barrier
+  // and interrupt handling if an environment action triggers a player riposte/overwatch.
+  protected handleMissionEndTurn(playerId: PlayerId, missionId: MissionId): void {
+    const session = this.requirePlayerPlanning(playerId, missionId, 'end turn');
+    if (!session) return;
+    session.state.plan = [];
+    session.state.turn = 'env';
+    for (const unit of session.state.units) {
+      if (unit.ownerId === ENV_OWNER_ID) unit.ap = unit.maxAp;
+    }
+    const envActions = this.config.planEnvTurn?.(session) ?? [];
+    const { steps } = this.resolveActions(session, envActions);
+    for (const unit of session.state.units) {
+      if (unit.ownerId !== ENV_OWNER_ID) unit.ap = unit.maxAp;
+    }
+    session.state.turn = 'player';
+    session.state.phase = 'planning';
+    this.broadcast(
+      { type: 'mission.playback', missionId: session.state.id, steps, state: session.state, turn: 'env' },
+      session.participants,
+    );
   }
 
   protected handleMissionResolveInterrupt(
@@ -285,17 +308,30 @@ export class ShardServer {
       if (unit) unit.ap += interruptedAt.step.bonusAp;
     } else {
       session.deferredActions = [];
-      // TURN STRUCTURE NOTE: Refilling AP after each maneuver is a temporary sandbox shortcut.
-      // Once `mission.endTurn` and environment turns land, keep remaining AP across maneuvers
-      // within a player turn and only refill AP when the environment turn finishes.
-      for (const unit of session.state.units) unit.ap = unit.maxAp;
       session.state.phase = 'planning';
     }
 
     this.broadcast(
-      { type: 'mission.playback', missionId: session.state.id, steps, state: session.state },
+      { type: 'mission.playback', missionId: session.state.id, steps, state: session.state, turn: session.state.turn },
       session.participants,
     );
+  }
+
+  private requirePlayerPlanning(
+    playerId: PlayerId,
+    missionId: MissionId,
+    verb: string,
+  ): MissionSession | undefined {
+    const session = this.requireMission(playerId, missionId);
+    if (!session) return undefined;
+    if (session.state.phase !== 'planning' || session.state.turn !== 'player') {
+      this.send(playerId, {
+        type: 'error',
+        message: `Cannot ${verb} during ${session.state.turn} ${session.state.phase}`,
+      });
+      return undefined;
+    }
+    return session;
   }
 
   private requireMission(playerId: PlayerId, missionId: MissionId): MissionSession | undefined {

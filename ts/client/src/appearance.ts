@@ -8,7 +8,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { assetUrl } from './asset';
 import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback';
-import type { GearSlot, UnitAppearance, UnitState } from 'lib/protocol';
+import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
 import { RigLibrary, type RigInstance, type StaticMeshInstance } from './rig';
 
 export interface BoneSocket {

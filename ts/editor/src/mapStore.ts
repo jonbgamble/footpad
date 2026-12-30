@@ -1,5 +1,5 @@
 import type { MapDef, PropCatalog, PropInstance, TerrainDef, ZoneDef } from 'lib/map';
-import type { Vec3 } from 'lib/protocol';
+import type { Vec3 } from 'lib/math';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 

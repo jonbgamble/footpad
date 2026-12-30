@@ -11,8 +11,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { buildColliderMesh } from 'client/mapRenderer';
 import { TacticalLayer, type MapDef, type PropCatalog, type TerrainDef, type ZoneKind } from 'lib/map';
-import type { Vec3 } from 'lib/protocol';
-import { sampleTerrain } from 'lib/tacticalWorld';
+import type { Vec3 } from 'lib/math';
+import { sampleTerrain } from 'lib/terrain';
 import type { LosResult, PathResult } from 'lib/world';
 import type { EditorSelection, StoreChange } from './mapStore';
 

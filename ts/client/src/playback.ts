@@ -7,8 +7,10 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import type { MovePace, UnitAppearance, UnitId, UnitState } from 'lib/gameJunk';
 import type { MapDef, PropCatalog } from 'lib/map';
-import type { MovePace, PlaybackStep, UnitAppearance, UnitId, UnitState, Vec3 } from 'lib/protocol';
+import type { Vec3 } from 'lib/math';
+import type { PlaybackStep } from 'lib/protocol';
 import type { TacticalWorld } from 'lib/world';
 import { createBoardScene } from './camera';
 import { createBoardMaterial, MapRenderer } from './mapRenderer';
@@ -143,7 +145,7 @@ export class Playback implements PlaybackHost {
           if (!(await this.animateMove(step.unitId, step.from, step.to, step.pace))) return false;
           break;
         case 'ability':
-          if (!(await this.animateAbility(step.unitId))) return false;
+          if (!(await this.animateAbility(step.unitId, step.targetUnitId))) return false;
           break;
         case 'interrupt':
           // Playback halts here; player interface prompts for interrupt actions.
@@ -204,17 +206,32 @@ export class Playback implements PlaybackHost {
     }
   }
 
-  private async animateAbility(unitId: UnitId, durationMs = 300): Promise<boolean> {
+  // Placeholder melee lunge shared by all abilities until animation metadata dispatches per ability.
+  private async animateAbility(unitId: UnitId, targetUnitId?: UnitId, durationMs = 340): Promise<boolean> {
     const actor = this.actors.get(unitId);
     if (!actor) return true;
 
+    const target = targetUnitId ? this.actors.get(targetUnitId) : undefined;
+    if (target) {
+      const dx = target.root.position.x - actor.root.position.x;
+      const dz = target.root.position.z - actor.root.position.z;
+      if (dx * dx + dz * dz > 1e-4) actor.root.rotation.y = Math.atan2(dx, dz);
+    }
+
+    const startPos = actor.root.position.clone();
+    const fwdX = Math.sin(actor.root.rotation.y);
+    const fwdZ = Math.cos(actor.root.rotation.y);
+
     try {
       return await this.tween(durationMs, (t) => {
-        const s = 1 + Math.sin(t * Math.PI) * 0.25;
+        const pulse = Math.sin(t * Math.PI);
+        const s = 1 + pulse * 0.12;
         actor.root.scaling.set(s, s, s);
+        actor.root.position.set(startPos.x + fwdX * pulse * 0.35, startPos.y, startPos.z + fwdZ * pulse * 0.35);
       });
     } finally {
       actor.root.scaling.set(1, 1, 1);
+      actor.root.position.copyFrom(startPos);
     }
   }
 

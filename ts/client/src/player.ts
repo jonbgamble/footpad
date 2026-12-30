@@ -1,14 +1,16 @@
 import type { PlaybackHost } from './playback';
 import type {
-  ClientMessage,
   MissionState,
   PlannedAction,
   PlayerId,
-  SafehouseCommand,
   SafehouseState,
+  TavernPosting,
+} from 'lib/gameJunk';
+import type {
+  ClientMessage,
+  SafehouseCommand,
   ShardMessage,
   TavernCommand,
-  TavernPosting,
 } from 'lib/protocol';
 
 export interface ShardLink {
@@ -75,21 +77,34 @@ export class Player {
 
   queueAction(action: PlannedAction, commit = false): void {
     const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning') return;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
     this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan: [...mission.plan, action] });
+    if (commit) this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
+  }
+
+  setPlan(plan: PlannedAction[], commit = false): void {
+    const mission = this.state.mission;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
+    this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan });
     if (commit) this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
   }
 
   clearPlan(): void {
     const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning') return;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
     this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan: [] });
   }
 
   commitPlan(): void {
     const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.plan.length === 0) return;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player' || mission.plan.length === 0) return;
     this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
+  }
+
+  endTurn(): void {
+    const mission = this.state.mission;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
+    this.link.send({ type: 'mission.endTurn', missionId: mission.id });
   }
 
   resolveInterrupt(actions: PlannedAction[]): void {
@@ -133,7 +148,10 @@ export class Player {
       case 'mission.playback': {
         const current = this.state.mission;
         if (current) {
-          this.emit({ mission: { ...current, phase: 'playback', plan: [] } }, `Playing ${msg.steps.length} step(s)`);
+          this.emit(
+            { mission: { ...current, phase: 'playback', turn: msg.turn ?? current.turn, plan: [] } },
+            `Playing ${msg.steps.length} step(s)`,
+          );
         }
         this.playback
           .play(msg.steps, (step) => this.emit({}, `Step: ${step.kind} (${step.unitId})`))

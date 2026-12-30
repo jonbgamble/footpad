@@ -4,8 +4,10 @@
  *
  * Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
  */
+import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState, type UnitState } from 'lib/gameJunk';
+import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
-import type { PlannedAction, PlayerId, SafehouseState, UnitState } from 'lib/protocol';
+import { unitToVolume } from 'lib/tacticalWorld';
 import type { InterruptPayload, MapResolver, MissionSession, ShardConfig } from './shard.ts';
 
 export const DEFAULT_SANDBOX_MAP_ID = 'clearing';
@@ -25,25 +27,59 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
   return [
     {
       id: 'u1',
-      name: 'Minstrel',
+      name: 'Footpad',
       ownerId,
       position: { x: baseX - 3, y: 0, z: baseZ },
-      facing: 0,
+      facing: Math.PI / 2,
       ap: 6,
       maxAp: 6,
-      moveRate: 5.5,
+      moveRate: 5,
+      appearance: { archetype: 'human-f', outfit: 'base' },
     },
     {
       id: 'u2',
-      name: 'Renegade',
-      ownerId,
+      name: 'Guard',
+      ownerId: ENV_OWNER_ID,
       position: { x: baseX + 3, y: 0, z: baseZ },
-      facing: 0,
-      ap: 6,
-      maxAp: 6,
+      facing: -Math.PI / 2,
+      ap: 3,
+      maxAp: 3,
       moveRate: 4.2,
+      appearance: { archetype: 'human-m', outfit: 'base' },
     },
   ];
+}
+
+export function planSandboxEnvTurn(session: MissionSession): PlannedAction[] {
+  const actions: PlannedAction[] = [];
+  const { world } = session;
+  const volumes = session.state.units.map(unitToVolume);
+
+  for (const unit of session.state.units) {
+    if (unit.ownerId !== ENV_OWNER_ID || unit.ap <= 0) continue;
+    const maxDist = Math.min(unit.ap * metersPerAp(unit, 'walk'), 8);
+    const minDist = Math.min(2, maxDist * 0.5);
+
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = minDist + Math.random() * Math.max(0.5, maxDist - minDist);
+      let x = unit.position.x + Math.cos(angle) * dist;
+      let z = unit.position.z + Math.sin(angle) * dist;
+      if (world) {
+        const { min, max } = world.map.bounds;
+        x = Math.max(min.x + 1, Math.min(max.x - 1, x));
+        z = Math.max(min.z + 1, Math.min(max.z - 1, z));
+      }
+      const g = world?.sampleGround(x, z, unit.position.y);
+      const target = { x, y: g?.y ?? unit.position.y, z };
+      const move = resolveClampedMove(unit, unit.position, target, unit.ap, 'walk', world, volumes);
+      if (move && move.length >= 1.0) {
+        actions.push({ unitId: unit.id, kind: 'move', to: move.to });
+        break;
+      }
+    }
+  }
+  return actions;
 }
 
 export function createSandboxSafehouse(): SafehouseState {
@@ -89,6 +125,7 @@ export function createDevSandboxConfig(
     resolveMap,
     createUnits: createSandboxSquad,
     createSafehouse: createSandboxSafehouse,
+    planEnvTurn: planSandboxEnvTurn,
     evaluateInterrupt: evaluateSandboxInterrupt,
   };
 }
