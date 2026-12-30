@@ -30,11 +30,14 @@ Path resolution (micromatch globs supported):
 
 ### `bundle`
 
-String, array, or `{ "module": "...", "inline": "..." }` (no globs when `inline` is used).
+String or array of package-relative browser entry points.
 
 - Emits flat ESM bundles into `www/js/<name>.<HASH>.js` (+ shared `lib.<HASH>.js` chunks).
 - **Rule:** prefix every entry filename with `<pkg>.` (e.g. `client.main.ts`, `client.shard.worker.ts`) to avoid flat-dir collisions.
-- `inline` compiles a TS snippet into `manifest.json` for server-side HTML injection.
+
+### `dev`
+
+Package-relative Node entry point (e.g. `src/dev.server.ts`). Bundled separately for Node without code splitting to `ts/.build/build/dev.server.mjs`, and restarted by `-d` whenever rebuilt cleanly.
 
 ### `sync`
 

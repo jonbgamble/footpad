@@ -1,17 +1,6 @@
+import type { MissionState, PlannedAction, PlayerId, SafehouseState, TavernPosting } from 'lib/gameJunk';
+import type { ClientMessage, SafehouseCommand, ShardMessage, TavernCommand } from 'lib/protocol';
 import type { PlaybackHost } from './playback';
-import type {
-  MissionState,
-  PlannedAction,
-  PlayerId,
-  SafehouseState,
-  TavernPosting,
-} from 'lib/gameJunk';
-import type {
-  ClientMessage,
-  SafehouseCommand,
-  ShardMessage,
-  TavernCommand,
-} from 'lib/protocol';
 
 export interface ShardLink {
   send(msg: ClientMessage): void;
@@ -23,8 +12,8 @@ export function createWorkerShardLink(workerUrl: string): ShardLink {
   const worker = new Worker(workerUrl, { type: 'module' });
   const abort = new AbortController();
   return {
-    send: (msg) => worker.postMessage(msg),
-    onMessage: (listener) => {
+    send: msg => worker.postMessage(msg),
+    onMessage: listener => {
       const handler = (ev: MessageEvent<ShardMessage>) => listener(ev.data);
       worker.addEventListener('message', handler, { signal: abort.signal });
       return () => worker.removeEventListener('message', handler);
@@ -58,7 +47,7 @@ export class Player {
     private readonly link: ShardLink,
     private readonly playback: PlaybackHost,
   ) {
-    this.unlisten = link.onMessage((msg) => this.handleShardMessage(msg));
+    this.unlisten = link.onMessage(msg => this.handleShardMessage(msg));
   }
 
   subscribe(listener: PlayerListener): () => void {
@@ -97,7 +86,9 @@ export class Player {
 
   commitPlan(): void {
     const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player' || mission.plan.length === 0) return;
+    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player' || mission.plan.length === 0) {
+      return;
+    }
     this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
   }
 
@@ -142,7 +133,10 @@ export class Player {
 
       case 'mission.state':
         this.playback.syncUnits(msg.state.units);
-        this.emit({ mission: msg.state }, `Mission ${msg.state.id}: ${msg.state.phase} (${msg.state.plan.length} queued)`);
+        this.emit(
+          { mission: msg.state },
+          `Mission ${msg.state.id}: ${msg.state.phase} (${msg.state.plan.length} queued)`,
+        );
         break;
 
       case 'mission.playback': {
@@ -154,8 +148,8 @@ export class Player {
           );
         }
         this.playback
-          .play(msg.steps, (step) => this.emit({}, `Step: ${step.kind} (${step.unitId})`))
-          .then((completed) => {
+          .play(msg.steps, step => this.emit({}, `Step: ${step.kind} (${step.unitId})`))
+          .then(completed => {
             if (!completed) return;
             this.playback.syncUnits(msg.state.units);
             this.emit(

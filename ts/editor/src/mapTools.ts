@@ -54,16 +54,16 @@ function pickWalkablePoint(ctx: ToolContext, x: number, y: number, ignorePropId?
     x,
     y,
     (m: AbstractMesh) =>
-      renderer.isWalkable(m) &&
-      (!ignorePropId || (m.metadata as { propId?: string } | null)?.propId !== ignorePropId),
+      renderer.isWalkable(m)
+      && (!ignorePropId || (m.metadata as { propId?: string } | null)?.propId !== ignorePropId),
   );
   if (!pick?.hit || !pick.pickedPoint) return undefined;
   const px = snapCoord(pick.pickedPoint.x, ctx.gridSnap);
   const pz = snapCoord(pick.pickedPoint.z, ctx.gridSnap);
   const world = ctx.store.snapshot.world;
   const py = ctx.snapToGround
-    ? ((world.sampleGround(px, pz, pick.pickedPoint.y + 0.25, ignorePropId) ??
-        world.sampleGround(px, pz, undefined, ignorePropId))?.y ?? pick.pickedPoint.y)
+    ? ((world.sampleGround(px, pz, pick.pickedPoint.y + 0.25, ignorePropId)
+      ?? world.sampleGround(px, pz, undefined, ignorePropId))?.y ?? pick.pickedPoint.y)
     : pick.pickedPoint.y;
   return { x: px, y: Math.round(py * 100) / 100, z: pz };
 }
@@ -103,8 +103,8 @@ export function createSelectTool(): MapTool {
       const pt = pickWalkablePoint(ctx, x, y, id);
       if (!pt) return;
       moved = true;
-      ctx.store.mutateGesture((draft) => {
-        const prop = draft.props.find((p) => p.id === id);
+      ctx.store.mutateGesture(draft => {
+        const prop = draft.props.find(p => p.id === id);
         if (!prop) return;
         prop.pos.x = pt.x;
         prop.pos.z = pt.z;
@@ -163,11 +163,11 @@ export function createSculptTool(): MapTool {
       ? ctx.sculptOp === 'raise'
         ? 'lower'
         : ctx.sculptOp === 'lower'
-          ? 'raise'
-          : ctx.sculptOp
+        ? 'raise'
+        : ctx.sculptOp
       : ctx.sculptOp;
 
-    ctx.store.mutateGesture((draft) => {
+    ctx.store.mutateGesture(draft => {
       if (draft.terrain.kind !== 'heightfield') return;
       applyBrushStroke(
         draft.terrain,
@@ -363,7 +363,7 @@ export function createTestQueryTool(): MapTool {
     onPointerDown(ctx, x, y) {
       const renderer = ctx.getRenderer();
       if (!renderer) return;
-      const pick = ctx.scene.pick(x, y, (m) => renderer.isWalkable(m));
+      const pick = ctx.scene.pick(x, y, m => renderer.isWalkable(m));
       if (!pick?.hit || !pick.pickedPoint) return;
       const pt: Vec3 = {
         x: Math.round(pick.pickedPoint.x * 100) / 100,
@@ -387,7 +387,9 @@ export function createTestQueryTool(): MapTool {
       const los = world.checkLos(obs, tgt);
       ctx.overlay.showTestResult(pointA, pointB, path, los);
 
-      const pathText = path.reachable ? `Path ${path.length.toFixed(1)}m (${path.points.length} pts)` : 'Path blocked';
+      const pathText = path.reachable
+        ? `Path ${path.length.toFixed(1)}m (${path.points.length} pts)`
+        : 'Path blocked';
       const losText = los.clear
         ? `LOS ${Math.round(los.visibility * 100)}%`
         : `LOS blocked (${los.blockedBy?.propId ?? 'terrain'})`;

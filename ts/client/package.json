@@ -3,33 +3,17 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "exports": {
+    "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
+  },
   "dependencies": {
-    "lib": "workspace:*",
-    "server": "workspace:*",
     "@babylonjs/core": "^9.40.0",
-    "@babylonjs/loaders": "^9.40.0"
+    "@babylonjs/loaders": "^9.40.0",
+    "lib": "workspace:*",
+    "server": "workspace:*"
   },
   "build": {
-    "bundle": [
-      "src/client.main.ts",
-      "src/client.shard.worker.ts"
-    ],
-    "hash": [
-      "/www/css/**",
-      "/www/mesh/**",
-      "/www/anim/**",
-      "/www/tex/**",
-      "/www/bundles/**",
-      "/www/maps/**"
-    ]
-  },
-  "exports": {
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "import": {
-        "source": "./src/*.ts",
-        "default": "./dist/*.js"
-      }
-    }
+    "bundle": ["src/client.main.ts", "src/client.shard.worker.ts"],
+    "hash": ["/www/css/**", "/www/mesh/**", "/www/anim/**", "/www/tex/**", "/www/bundles/**", "/www/maps/**"]
   }
 }

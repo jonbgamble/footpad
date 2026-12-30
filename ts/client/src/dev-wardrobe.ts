@@ -5,11 +5,11 @@
  *
  * Delete this file and remove its two lines in ts/client/src/client.main.ts when real specs land.
  */
-import { createAppearanceActorFactory, type AppearanceCatalog } from './appearance';
+import type { UnitAppearance, UnitId } from 'lib/gameJunk';
+import { type AppearanceCatalog, createAppearanceActorFactory } from './appearance';
 import type { Planner } from './planner';
 import type { Playback, UnitActorFactory } from './playback';
 import type { Player } from './player';
-import type { UnitAppearance, UnitId } from 'lib/gameJunk';
 
 const SHARED_CLIPS = {
   walk: 'anim/unit.humanoid-walk.anim.glb',
@@ -80,7 +80,7 @@ export function createDevWardrobe(): DevWardrobe {
       const render = () => {
         const units = player.snapshot.mission?.units ?? [];
         const unitId = planner.selectedUnitId ?? units[0]?.id;
-        const unitIdx = units.findIndex((u) => u.id === unitId);
+        const unitIdx = units.findIndex(u => u.id === unitId);
         if (!unitId || unitIdx < 0) {
           panel.hidden = true;
           return;
@@ -123,9 +123,7 @@ export function createDevWardrobe(): DevWardrobe {
           btn.className = cur.tints?.body === hex ? 'swatch active' : 'swatch';
           btn.style.background = hex;
           btn.title = hex;
-          btn.addEventListener('click', () =>
-            update({ ...cur, tints: { ...cur.tints, body: hex } }),
-          );
+          btn.addEventListener('click', () => update({ ...cur, tints: { ...cur.tints, body: hex } }));
           dyeRow.append(btn);
         }
         panel.append(dyeRow);

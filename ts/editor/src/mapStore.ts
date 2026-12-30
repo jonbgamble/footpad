@@ -35,22 +35,21 @@ export function createBlankMap(
 ): MapDef {
   const hw = width / 2;
   const hd = depth / 2;
-  const terrain: TerrainDef =
-    terrainKind === 'heightfield'
-      ? {
-          kind: 'heightfield',
-          originX: -hw,
-          originZ: -hd,
-          cellSize,
-          cols: Math.max(2, Math.floor(width / cellSize) + 1),
-          rows: Math.max(2, Math.floor(depth / cellSize) + 1),
-          heights: new Float32Array(
-            Math.max(2, Math.floor(width / cellSize) + 1) *
-              Math.max(2, Math.floor(depth / cellSize) + 1),
-          ),
-          defaultSurface: 'grass',
-        }
-      : { kind: 'flat', width, depth, y: 0, surface: 'grass' };
+  const terrain: TerrainDef = terrainKind === 'heightfield'
+    ? {
+      kind: 'heightfield',
+      originX: -hw,
+      originZ: -hd,
+      cellSize,
+      cols: Math.max(2, Math.floor(width / cellSize) + 1),
+      rows: Math.max(2, Math.floor(depth / cellSize) + 1),
+      heights: new Float32Array(
+        Math.max(2, Math.floor(width / cellSize) + 1)
+          * Math.max(2, Math.floor(depth / cellSize) + 1),
+      ),
+      defaultSurface: 'grass',
+    }
+    : { kind: 'flat', width, depth, y: 0, surface: 'grass' };
 
   return {
     id,
@@ -198,11 +197,11 @@ export class MapStore {
   addProp(archetype: string, pos: Vec3): PropInstance {
     const id = nextUniqueId(
       archetype,
-      this.map.props.map((p) => p.id),
+      this.map.props.map(p => p.id),
     );
     const prop: PropInstance = { id, archetype, pos: { ...pos } };
     this.commit(
-      (d) => {
+      d => {
         d.props.push(prop);
       },
       true,
@@ -213,16 +212,15 @@ export class MapStore {
 
   // PARKED FOR ENCOUNTER EDITOR: move zone & waypoint mutation hooks into encounter mode when ready.
   addZone(zone: Omit<ZoneDef, 'id'> & { id?: string }): ZoneDef {
-    const id =
-      zone.id && !this.map.zones.some((z) => z.id === zone.id)
-        ? zone.id
-        : nextUniqueId(
-            zone.kind,
-            this.map.zones.map((z) => z.id),
-          );
+    const id = zone.id && !this.map.zones.some(z => z.id === zone.id)
+      ? zone.id
+      : nextUniqueId(
+        zone.kind,
+        this.map.zones.map(z => z.id),
+      );
     const created: ZoneDef = { ...zone, id };
     this.commit(
-      (d) => {
+      d => {
         d.zones.push(created);
       },
       false,
@@ -233,7 +231,7 @@ export class MapStore {
 
   addWaypoint(group: string, pos: Vec3): void {
     let idx = 0;
-    this.commit((d) => {
+    this.commit(d => {
       d.waypoints ??= {};
       const list = (d.waypoints[group] ??= []);
       idx = list.length;
@@ -247,23 +245,23 @@ export class MapStore {
     if (!sel) return false;
     if (sel.kind === 'prop') {
       this.commit(
-        (d) => {
-          d.props = d.props.filter((p) => p.id !== sel.id);
+        d => {
+          d.props = d.props.filter(p => p.id !== sel.id);
         },
         true,
         null,
       );
     } else if (sel.kind === 'zone') {
       this.commit(
-        (d) => {
-          d.zones = d.zones.filter((z) => z.id !== sel.id);
+        d => {
+          d.zones = d.zones.filter(z => z.id !== sel.id);
         },
         false,
         null,
       );
     } else if (sel.kind === 'waypoint') {
       this.commit(
-        (d) => {
+        d => {
           const list = d.waypoints?.[sel.group];
           if (!list) return;
           list.splice(sel.index, 1);
@@ -282,7 +280,7 @@ export class MapStore {
     const cols = Math.max(2, Math.round(flat.width / cellSize) + 1);
     const rows = Math.max(2, Math.round(flat.depth / cellSize) + 1);
     const baseY = flat.y ?? 0;
-    this.commit((d) => {
+    this.commit(d => {
       d.terrain = {
         kind: 'heightfield',
         originX: -((cols - 1) * cellSize) / 2,
@@ -297,25 +295,23 @@ export class MapStore {
   }
 
   snapPropToGround(propId: string): void {
-    const cur = this.map.props.find((p) => p.id === propId);
+    const cur = this.map.props.find(p => p.id === propId);
     if (!cur) return;
-    const g =
-      this.world.sampleGround(cur.pos.x, cur.pos.z, cur.pos.y + 0.5, propId) ??
-      this.world.sampleGround(cur.pos.x, cur.pos.z, undefined, propId);
+    const g = this.world.sampleGround(cur.pos.x, cur.pos.z, cur.pos.y + 0.5, propId)
+      ?? this.world.sampleGround(cur.pos.x, cur.pos.z, undefined, propId);
     if (!g) return;
-    this.commit((d) => {
-      const target = d.props.find((p) => p.id === propId);
+    this.commit(d => {
+      const target = d.props.find(p => p.id === propId);
       if (target) target.pos.y = Math.round(g.y * 100) / 100;
     });
   }
 
   snapAllPropsToGround(): void {
-    this.commit((d) => {
+    this.commit(d => {
       const w = createTacticalWorld(d, this.catalog);
       for (const prop of d.props) {
-        const g =
-          w.sampleGround(prop.pos.x, prop.pos.z, prop.pos.y + 0.5, prop.id) ??
-          w.sampleGround(prop.pos.x, prop.pos.z, undefined, prop.id);
+        const g = w.sampleGround(prop.pos.x, prop.pos.z, prop.pos.y + 0.5, prop.id)
+          ?? w.sampleGround(prop.pos.x, prop.pos.z, undefined, prop.id);
         if (g) prop.pos.y = Math.round(g.y * 100) / 100;
       }
     });
@@ -333,41 +329,39 @@ export class MapStore {
 }
 
 function cloneMap(map: MapDef): MapDef {
-  const terrain: TerrainDef =
-    map.terrain.kind === 'heightfield'
-      ? { ...map.terrain, heights: new Float32Array(map.terrain.heights) }
-      : { ...map.terrain };
+  const terrain: TerrainDef = map.terrain.kind === 'heightfield'
+    ? { ...map.terrain, heights: new Float32Array(map.terrain.heights) }
+    : { ...map.terrain };
   return {
     id: map.id,
     version: map.version,
     bounds: { min: { ...map.bounds.min }, max: { ...map.bounds.max } },
     terrain,
-    props: map.props.map((p) => ({
+    props: map.props.map(p => ({
       ...p,
       pos: { ...p.pos },
       ...(p.scale ? { scale: { ...p.scale } } : {}),
     })),
-    zones: map.zones.map((z) => ({
+    zones: map.zones.map(z => ({
       ...z,
-      shape:
-        z.shape.kind === 'box'
-          ? { kind: 'box', min: { ...z.shape.min }, max: { ...z.shape.max } }
-          : z.shape.kind === 'cylinder'
-            ? { kind: 'cylinder', base: { ...z.shape.base }, radius: z.shape.radius, height: z.shape.height }
-            : {
-                kind: 'polygon',
-                minY: z.shape.minY,
-                maxY: z.shape.maxY,
-                points: z.shape.points.map((pt) => ({ ...pt })),
-              },
+      shape: z.shape.kind === 'box'
+        ? { kind: 'box', min: { ...z.shape.min }, max: { ...z.shape.max } }
+        : z.shape.kind === 'cylinder'
+        ? { kind: 'cylinder', base: { ...z.shape.base }, radius: z.shape.radius, height: z.shape.height }
+        : {
+          kind: 'polygon',
+          minY: z.shape.minY,
+          maxY: z.shape.maxY,
+          points: z.shape.points.map(pt => ({ ...pt })),
+        },
       ...(z.tags ? { tags: [...z.tags] } : {}),
     })),
     ...(map.waypoints
       ? {
-          waypoints: Object.fromEntries(
-            Object.entries(map.waypoints).map(([k, pts]) => [k, pts.map((p) => ({ ...p }))]),
-          ),
-        }
+        waypoints: Object.fromEntries(
+          Object.entries(map.waypoints).map(([k, pts]) => [k, pts.map(p => ({ ...p }))]),
+        ),
+      }
       : {}),
   };
 }
@@ -381,8 +375,8 @@ function nextUniqueId(base: string, existing: readonly string[]): string {
 
 function reconcileSelection(sel: EditorSelection, map: MapDef): EditorSelection {
   if (!sel) return undefined;
-  if (sel.kind === 'prop') return map.props.some((p) => p.id === sel.id) ? sel : undefined;
-  if (sel.kind === 'zone') return map.zones.some((z) => z.id === sel.id) ? sel : undefined;
+  if (sel.kind === 'prop') return map.props.some(p => p.id === sel.id) ? sel : undefined;
+  if (sel.kind === 'zone') return map.zones.some(z => z.id === sel.id) ? sel : undefined;
   const pts = map.waypoints?.[sel.group];
   return pts && sel.index < pts.length ? sel : undefined;
 }

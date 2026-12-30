@@ -3,8 +3,8 @@ import { TacticalLayer, type TerrainDef } from './map.ts';
 import type { Vec3 } from './math.ts';
 import type { GroundSample, RaycastHit } from './world.ts';
 
-export const TERRAIN_LAYERS =
-  TacticalLayer.MOVE | TacticalLayer.LOS | TacticalLayer.PROJECTILE | TacticalLayer.WALKABLE;
+export const TERRAIN_LAYERS = TacticalLayer.MOVE | TacticalLayer.LOS | TacticalLayer.PROJECTILE
+  | TacticalLayer.WALKABLE;
 
 export function sampleTerrain(terrain: TerrainDef, x: number, z: number): GroundSample | undefined {
   if (terrain.kind === 'flat') {
@@ -124,18 +124,16 @@ export function raycastTerrain(
 
   const stepX = dir.x > EPS ? 1 : dir.x < -EPS ? -1 : 0;
   const stepZ = dir.z > EPS ? 1 : dir.z < -EPS ? -1 : 0;
-  let tMaxX =
-    stepX > 0
-      ? (originX + (cx + 1) * cellSize - origin.x) / dir.x
-      : stepX < 0
-        ? (originX + cx * cellSize - origin.x) / dir.x
-        : Infinity;
-  let tMaxZ =
-    stepZ > 0
-      ? (originZ + (cz + 1) * cellSize - origin.z) / dir.z
-      : stepZ < 0
-        ? (originZ + cz * cellSize - origin.z) / dir.z
-        : Infinity;
+  let tMaxX = stepX > 0
+    ? (originX + (cx + 1) * cellSize - origin.x) / dir.x
+    : stepX < 0
+    ? (originX + cx * cellSize - origin.x) / dir.x
+    : Infinity;
+  let tMaxZ = stepZ > 0
+    ? (originZ + (cz + 1) * cellSize - origin.z) / dir.z
+    : stepZ < 0
+    ? (originZ + cz * cellSize - origin.z) / dir.z
+    : Infinity;
   const tDeltaX = stepX !== 0 ? Math.abs(cellSize / dir.x) : Infinity;
   const tDeltaZ = stepZ !== 0 ? Math.abs(cellSize / dir.z) : Infinity;
 

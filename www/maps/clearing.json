@@ -1,18 +1,7 @@
 {
   "id": "clearing",
   "version": 1,
-  "bounds": {
-    "min": {
-      "x": -20,
-      "y": -1,
-      "z": -20
-    },
-    "max": {
-      "x": 20,
-      "y": 10,
-      "z": 20
-    }
-  },
+  "bounds": { "min": { "x": -20, "y": -1, "z": -20 }, "max": { "x": 20, "y": 10, "z": 20 } },
   "terrain": {
     "kind": "heightfield",
     "originX": -20,
@@ -469,135 +458,37 @@
     {
       "id": "wall-center",
       "archetype": "stone-wall",
-      "pos": {
-        "x": 0,
-        "y": 0,
-        "z": -1.5
-      },
+      "pos": { "x": 0, "y": 0, "z": -1.5 },
       "rotY": 4.39823,
-      "scale": {
-        "x": 1.7,
-        "y": 1,
-        "z": 1
-      }
+      "scale": { "x": 1.7, "y": 1, "z": 1 }
     },
-    {
-      "id": "stone-wall-1",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": -4.5,
-        "y": 0,
-        "z": 3
-      }
-    },
+    { "id": "stone-wall-1", "archetype": "stone-wall", "pos": { "x": -4.5, "y": 0, "z": 3 } },
     {
       "id": "stone-wall-2",
       "archetype": "stone-wall",
-      "pos": {
-        "x": 4.5,
-        "y": 0,
-        "z": -6
-      },
+      "pos": { "x": 4.5, "y": 0, "z": -6 },
       "rotY": 3.141593,
       "rotZ": 3.141593,
       "rotX": 3.141593
     },
-    {
-      "id": "stone-wall-3",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": -7,
-        "y": 0,
-        "z": 6
-      },
-      "rotY": 1.570796
-    },
-    {
-      "id": "stone-wall-4",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": -12,
-        "y": 0,
-        "z": 13
-      }
-    },
-    {
-      "id": "stone-wall-5",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": -6,
-        "y": 0,
-        "z": 13
-      }
-    },
-    {
-      "id": "stone-wall-6",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": 0,
-        "y": 0,
-        "z": 13
-      }
-    },
-    {
-      "id": "stone-wall-7",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": 5.5,
-        "y": 1.28,
-        "z": 11.5
-      }
-    },
-    {
-      "id": "stone-wall-8",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": 11.5,
-        "y": 0.93,
-        "z": 11.5
-      }
-    },
-    {
-      "id": "stone-wall-9",
-      "archetype": "stone-wall",
-      "pos": {
-        "x": 14.5,
-        "y": 0.07,
-        "z": 11.5
-      }
-    }
+    { "id": "stone-wall-3", "archetype": "stone-wall", "pos": { "x": -7, "y": 0, "z": 6 }, "rotY": 1.570796 },
+    { "id": "stone-wall-4", "archetype": "stone-wall", "pos": { "x": -12, "y": 0, "z": 13 } },
+    { "id": "stone-wall-5", "archetype": "stone-wall", "pos": { "x": -6, "y": 0, "z": 13 } },
+    { "id": "stone-wall-6", "archetype": "stone-wall", "pos": { "x": 0, "y": 0, "z": 13 } },
+    { "id": "stone-wall-7", "archetype": "stone-wall", "pos": { "x": 5.5, "y": 1.28, "z": 11.5 } },
+    { "id": "stone-wall-8", "archetype": "stone-wall", "pos": { "x": 11.5, "y": 0.93, "z": 11.5 } },
+    { "id": "stone-wall-9", "archetype": "stone-wall", "pos": { "x": 14.5, "y": 0.07, "z": 11.5 } }
   ],
   "zones": [
     {
       "id": "deploy-south",
       "kind": "deploy",
-      "shape": {
-        "kind": "box",
-        "min": {
-          "x": -6,
-          "y": -1,
-          "z": -3
-        },
-        "max": {
-          "x": 6,
-          "y": 3,
-          "z": 1
-        }
-      }
+      "shape": { "kind": "box", "min": { "x": -6, "y": -1, "z": -3 }, "max": { "x": 6, "y": 3, "z": 1 } }
     },
     {
       "id": "shadow-tree",
       "kind": "shadow",
-      "shape": {
-        "kind": "cylinder",
-        "base": {
-          "x": -5.5,
-          "y": 0,
-          "z": 1.5
-        },
-        "radius": 2.5,
-        "height": 3
-      }
+      "shape": { "kind": "cylinder", "base": { "x": -5.5, "y": 0, "z": 1.5 }, "radius": 2.5, "height": 3 }
     }
   ]
 }

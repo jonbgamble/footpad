@@ -1,31 +1,30 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Footpad</title>
+    <!-- FOOTPAD_ASSETS -->
+  </head>
 
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Footpad</title>
-  <!-- FOOTPAD_ASSETS -->
-</head>
-
-<body>
-  <canvas id="viewport"></canvas>
-  <div id="turn-banner">Player Turn</div>
-  <aside id="hud">
-    <div class="hud-head">
-      <span class="title">Footpad</span>
-      <span id="ap-readout"></span>
-      <button id="btn-reset" type="button">Reset</button>
-    </div>
-    <div id="actions">
-      <button id="btn-confirm" type="button" disabled>Confirm Move</button>
-      <button id="btn-attack" type="button" disabled>Attack (2 AP)</button>
-      <button id="btn-end-turn" type="button" disabled>End Turn</button>
-    </div>
-  </aside>
-  <footer id="controls">
-    Click board: preview move · Space: confirm move · WASD: pan · Q/E: rotate · Right-Drag/Wheel: orbit, tilt &amp; zoom
-  </footer>
-</body>
-
+  <body>
+    <canvas id="viewport"></canvas>
+    <div id="turn-banner">Player Turn</div>
+    <aside id="hud">
+      <div class="hud-head">
+        <span class="title">Footpad</span>
+        <span id="ap-readout"></span>
+        <button id="btn-reset" type="button">Reset</button>
+      </div>
+      <div id="actions">
+        <button id="btn-confirm" type="button" disabled>Confirm Move</button>
+        <button id="btn-attack" type="button" disabled>Attack (2 AP)</button>
+        <button id="btn-end-turn" type="button" disabled>End Turn</button>
+      </div>
+    </aside>
+    <footer id="controls">
+      Click board: preview move · Space: confirm move · WASD: pan · Q/E: rotate · Right-Drag/Wheel: orbit,
+      tilt &amp; zoom
+    </footer>
+  </body>
 </html>

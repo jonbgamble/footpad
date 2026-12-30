@@ -6,10 +6,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
 import { assetUrl } from './asset';
 import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback';
-import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
-import { RigLibrary, type RigInstance, type StaticMeshInstance } from './rig';
+import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig';
 
 export interface BoneSocket {
   bone: string;
@@ -122,7 +122,7 @@ export function createAppearanceActorFactory(
       Promise.all([
         library!.instantiate(`${unit.id}-${gen}`, meshUrl, clipUrls),
         ...equipEntries.map(([slot, item]) =>
-          library!.instantiateStatic(`${unit.id}-${gen}-${slot}`, assetUrl(item.mesh)),
+          library!.instantiateStatic(`${unit.id}-${gen}-${slot}`, assetUrl(item.mesh))
         ),
       ])
         .then(([nextRig, ...nextProps]) => {
@@ -173,7 +173,7 @@ export function createAppearanceActorFactory(
 
           applyMotion(nextRig);
         })
-        .catch((err) => {
+        .catch(err => {
           console.error(`Failed to load appearance for ${unit.id}:`, err);
         });
     };

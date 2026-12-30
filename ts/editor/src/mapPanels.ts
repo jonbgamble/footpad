@@ -77,7 +77,7 @@ export function mountLeftPanel(
       ['2', '2.0m'],
     ],
     String(cb.getOptions().gridSnap),
-    (v) => cb.setOption('gridSnap', Number(v)),
+    v => cb.setOption('gridSnap', Number(v)),
   );
   snapRow.append(labelSpan('Grid'), gridSelect);
 
@@ -96,9 +96,11 @@ export function mountLeftPanel(
   checkerRow.append(labelSpan('Checker (m)'), checkerInput);
 
   const toggleRow = div('row');
-  const snapYToggle = checkbox('Snap Y', cb.getOptions().snapToGround, (v) => cb.setOption('snapToGround', v));
-  const collidersToggle = checkbox('Colliders', cb.getOptions().showColliders, (v) =>
-    cb.setOption('showColliders', v),
+  const snapYToggle = checkbox('Snap Y', cb.getOptions().snapToGround, v => cb.setOption('snapToGround', v));
+  const collidersToggle = checkbox(
+    'Colliders',
+    cb.getOptions().showColliders,
+    v => cb.setOption('showColliders', v),
   );
   toggleRow.append(snapYToggle.label, collidersToggle.label);
   snapSec.append(snapRow, checkerRow, toggleRow);
@@ -134,11 +136,23 @@ export function mountLeftPanel(
     opButtons.set(op, btn);
     opGrid.append(btn);
   }
-  const radiusControl = rangeField('Radius', cb.getOptions().brushRadius, 1, 14, 0.5, 'm', (v) =>
-    cb.setOption('brushRadius', v),
+  const radiusControl = rangeField(
+    'Radius',
+    cb.getOptions().brushRadius,
+    1,
+    14,
+    0.5,
+    'm',
+    v => cb.setOption('brushRadius', v),
   );
-  const strengthControl = rangeField('Strength', cb.getOptions().brushStrength, 0.1, 2, 0.1, '', (v) =>
-    cb.setOption('brushStrength', v),
+  const strengthControl = rangeField(
+    'Strength',
+    cb.getOptions().brushStrength,
+    0.1,
+    2,
+    0.1,
+    '',
+    v => cb.setOption('brushStrength', v),
   );
   sculptControlsBox.append(
     opGrid,
@@ -185,7 +199,7 @@ export function mountLeftPanel(
       placeSec.hidden = activeTool !== 'place';
       if (activeTool === 'place') {
         const entries = Object.values(snap.catalog);
-        const sig = entries.map((a) => `${a.id}:${a.colliders.length}`).join('|');
+        const sig = entries.map(a => `${a.id}:${a.colliders.length}`).join('|');
         if (sig !== lastCatalogSig) {
           lastCatalogSig = sig;
           paletteButtons.clear();
@@ -274,7 +288,7 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
   mapIdInput.addEventListener('change', () => {
     const next = mapIdInput.value.trim();
     if (next && next !== store.snapshot.map.id) {
-      store.commit((d) => {
+      store.commit(d => {
         d.id = next;
       }, false);
     } else {
@@ -303,7 +317,7 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
 
   let currentPropId = '';
   const getCurrentProp = (): PropInstance | undefined =>
-    store.snapshot.map.props.find((p) => p.id === currentPropId);
+    store.snapshot.map.props.find(p => p.id === currentPropId);
 
   const propIdField = div('field');
   const propIdInput = document.createElement('input');
@@ -311,15 +325,15 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
     const prop = getCurrentProp();
     if (!prop) return;
     const next = propIdInput.value.trim();
-    if (!next || next === prop.id || store.snapshot.map.props.some((p) => p.id === next)) {
+    if (!next || next === prop.id || store.snapshot.map.props.some(p => p.id === next)) {
       propIdInput.value = prop.id;
       return;
     }
     const oldId = prop.id;
     currentPropId = next;
     store.commit(
-      (d) => {
-        const target = d.props.find((p) => p.id === oldId);
+      d => {
+        const target = d.props.find(p => p.id === oldId);
         if (target) target.id = next;
       },
       true,
@@ -332,8 +346,8 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
   const posControl = vec3Control('Pos', 0.25, (axis, val) => {
     const id = currentPropId;
     if (!id) return;
-    store.commit((d) => {
-      const target = d.props.find((p) => p.id === id);
+    store.commit(d => {
+      const target = d.props.find(p => p.id === id);
       if (target) target.pos[axis] = val;
     });
   });
@@ -347,8 +361,8 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
     if (!id) return;
     const wrapped = ((deg % 360) + 360) % 360;
     const key = axis === 'x' ? 'rotX' : axis === 'y' ? 'rotY' : 'rotZ';
-    store.commit((d) => {
-      const target = d.props.find((p) => p.id === id);
+    store.commit(d => {
+      const target = d.props.find(p => p.id === id);
       if (target) target[key] = wrapped === 0 ? undefined : degToRad(wrapped);
     });
     return wrapped;
@@ -359,8 +373,8 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
     const id = currentPropId;
     if (!id) return;
     const clamped = Math.max(0.05, val);
-    store.commit((d) => {
-      const target = d.props.find((p) => p.id === id);
+    store.commit(d => {
+      const target = d.props.find(p => p.id === id);
       if (!target) return;
       target.scale ??= { x: 1, y: 1, z: 1 };
       target.scale[axis] = clamped;
@@ -370,19 +384,19 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
   propSec.append(scaleControl.el);
 
   const flagsRow = div('row');
-  const dynToggle = checkbox('Dynamic', false, (v) => {
+  const dynToggle = checkbox('Dynamic', false, v => {
     const id = currentPropId;
     if (!id) return;
-    store.commit((d) => {
-      const target = d.props.find((p) => p.id === id);
+    store.commit(d => {
+      const target = d.props.find(p => p.id === id);
       if (target) target.dynamic = v || undefined;
     }, false);
   });
-  const activeToggle = checkbox('Active', true, (v) => {
+  const activeToggle = checkbox('Active', true, v => {
     const id = currentPropId;
     if (!id) return;
-    store.commit((d) => {
-      const target = d.props.find((p) => p.id === id);
+    store.commit(d => {
+      const target = d.props.find(p => p.id === id);
       if (target) target.active = v ? undefined : false;
     });
   });
@@ -405,16 +419,19 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
       syncControlValue(mapIdInput, map.id);
 
       if (map.terrain.kind === 'flat') {
-        terrainInfo.textContent = `Terrain: flat ${map.terrain.width}×${map.terrain.depth}m (y=${map.terrain.y ?? 0})`;
+        terrainInfo.textContent = `Terrain: flat ${map.terrain.width}×${map.terrain.depth}m (y=${
+          map.terrain.y ?? 0
+        })`;
         convertBtn.hidden = false;
       } else {
         const w = (map.terrain.cols - 1) * map.terrain.cellSize;
         const d = (map.terrain.rows - 1) * map.terrain.cellSize;
-        terrainInfo.textContent = `Terrain: heightfield ${w}×${d}m (${map.terrain.cols}×${map.terrain.rows} @ ${map.terrain.cellSize}m)`;
+        terrainInfo.textContent =
+          `Terrain: heightfield ${w}×${d}m (${map.terrain.cols}×${map.terrain.rows} @ ${map.terrain.cellSize}m)`;
         convertBtn.hidden = true;
       }
 
-      const prop = selection?.kind === 'prop' ? map.props.find((p) => p.id === selection.id) : undefined;
+      const prop = selection?.kind === 'prop' ? map.props.find(p => p.id === selection.id) : undefined;
       if (!prop) {
         currentPropId = '';
         emptySec.hidden = false;
@@ -449,11 +466,11 @@ export function renderParkedZoneInspector(root: HTMLElement, store: MapStore, zo
   kindField.append(
     labelSpan('Kind'),
     makeSelect(
-      ZONE_KINDS.map((k) => [k, k]),
+      ZONE_KINDS.map(k => [k, k]),
       zone.kind,
-      (v) => {
-        store.commit((d) => {
-          const target = d.zones.find((z) => z.id === zone.id);
+      v => {
+        store.commit(d => {
+          const target = d.zones.find(z => z.id === zone.id);
           if (target) target.kind = v as ZoneKind;
         }, false);
       },
@@ -557,7 +574,11 @@ function rangeField(
   };
 }
 
-function makeSelect(options: Array<[string, string]>, value: string, onChange: (v: string) => void): HTMLSelectElement {
+function makeSelect(
+  options: Array<[string, string]>,
+  value: string,
+  onChange: (v: string) => void,
+): HTMLSelectElement {
   const sel = document.createElement('select');
   for (const [val, label] of options) {
     const opt = document.createElement('option');
@@ -578,7 +599,7 @@ function vec3Control(
   const row = div('field');
   const wrap = div('vec3');
   const axes = ['x', 'y', 'z'] as const;
-  const inputs = axes.map((axis) => {
+  const inputs = axes.map(axis => {
     const input = document.createElement('input');
     input.type = 'number';
     input.step = String(step);

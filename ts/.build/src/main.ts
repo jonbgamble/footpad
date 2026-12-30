@@ -4,7 +4,6 @@ import { build, stopBuild } from './build.ts';
 import { clean } from './clean.ts';
 import { startConsole } from './console.ts';
 import { env, errorMark } from './env.ts';
-import { startDevServer } from './server.ts';
 import { tasksIdle } from './task.ts';
 
 // main entry point
@@ -108,9 +107,8 @@ if (env.clean) {
 
 env.initLog();
 startConsole();
-startDevServer();
 
-if (env.watch && 'setRawMode' in ps.stdin) {
+if ((env.watch || env.dev) && 'setRawMode' in ps.stdin) {
   env.stdin = true;
   ps.stdin.setRawMode(true);
   ps.stdin.resume();

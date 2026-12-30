@@ -2,4 +2,5 @@ packages:
   - 'ts/*'
   - '!ts/.build'
 allowBuilds:
+  dprint: false
   esbuild: true

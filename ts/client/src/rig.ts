@@ -78,7 +78,7 @@ export class RigLibrary {
 
     const prefix = `${unitId}:`;
     const instantiated = charContainer.instantiateModelsToScene(
-      (name) => `${prefix}${name}`,
+      name => `${prefix}${name}`,
       false,
       { doNotInstantiate: true },
     );
@@ -141,7 +141,7 @@ export class RigLibrary {
   async instantiateStatic(id: string, url: string): Promise<StaticMeshInstance> {
     const container = await this.load(url);
     const instantiated = container.instantiateModelsToScene(
-      (name) => `${id}:${name}`,
+      name => `${id}:${name}`,
       false,
       { doNotInstantiate: true },
     );
@@ -160,7 +160,7 @@ export class RigLibrary {
 
   dispose(): void {
     for (const pending of this.containers.values()) {
-      pending.then((c) => c.dispose()).catch(() => {});
+      pending.then(c => c.dispose()).catch(() => {});
     }
     this.containers.clear();
   }
@@ -177,10 +177,9 @@ function retargetClip(
 
   const targetHips = findHipsNode(nodesByName.values());
   const sourceHips = findHipsNode(sourceContainer.transformNodes);
-  const hipsScale =
-    targetHips && sourceHips && Math.abs(sourceHips.position.y) > 1e-4
-      ? targetHips.position.y / sourceHips.position.y
-      : 1;
+  const hipsScale = targetHips && sourceHips && Math.abs(sourceHips.position.y) > 1e-4
+    ? targetHips.position.y / sourceHips.position.y
+    : 1;
 
   for (const { animation, target } of source.targetedAnimations) {
     const targetName = (target as { name?: string } | null)?.name;
@@ -196,7 +195,9 @@ function retargetClip(
     } else if (animation.targetProperty === 'position' && isHipsName(targetName)) {
       const mapped = nodesByName.get(targetName) ?? targetHips;
       if (mapped) {
-        const anim = Math.abs(hipsScale - 1) > 1e-3 ? scalePositionAnimation(animation, hipsScale) : animation;
+        const anim = Math.abs(hipsScale - 1) > 1e-3
+          ? scalePositionAnimation(animation, hipsScale)
+          : animation;
         anim.enableBlending = true;
         anim.blendingSpeed = BLEND_SPEED;
         group.addTargetedAnimation(anim, mapped);
@@ -220,7 +221,7 @@ function findHipsNode(nodes: Iterable<TransformNode>): TransformNode | undefined
 function scalePositionAnimation(source: Animation, factor: number): Animation {
   const cloned = source.clone();
   cloned.setKeys(
-    source.getKeys().map((k) => ({
+    source.getKeys().map(k => ({
       ...k,
       value: (k.value as Vector3).scale(factor),
     })),

@@ -54,23 +54,23 @@ export interface PropInstance {
 
 export type TerrainDef =
   | {
-      kind: 'flat';
-      y?: number;
-      width: number;
-      depth: number;
-      surface?: SurfaceKind;
-    }
+    kind: 'flat';
+    y?: number;
+    width: number;
+    depth: number;
+    surface?: SurfaceKind;
+  }
   | {
-      kind: 'heightfield';
-      originX: number;
-      originZ: number;
-      cellSize: number;
-      cols: number;
-      rows: number;
-      // Row-major (z * cols + x) elevation samples in meters.
-      heights: Float32Array | number[];
-      defaultSurface?: SurfaceKind;
-    };
+    kind: 'heightfield';
+    originX: number;
+    originZ: number;
+    cellSize: number;
+    cols: number;
+    rows: number;
+    // Row-major (z * cols + x) elevation samples in meters.
+    heights: Float32Array | number[];
+    defaultSurface?: SurfaceKind;
+  };
 
 export type ZoneKind = 'deploy' | 'extract' | 'restricted' | 'shadow' | 'light' | 'trigger';
 
@@ -149,7 +149,7 @@ export function parsePropCatalog(raw: unknown): PropCatalog {
     out[key] = {
       id: entry.id ?? key,
       ...(entry.renderMesh ? { renderMesh: entry.renderMesh } : {}),
-      colliders: entry.colliders.map((c) => ({
+      colliders: entry.colliders.map(c => ({
         ...c,
         layers: parseLayers(c.layers),
         ...(c.solidity !== undefined ? { solidity: Math.max(0, Math.min(1, Number(c.solidity))) } : {}),
@@ -171,21 +171,21 @@ export function parseMapDef(raw: unknown): MapDef {
   }
   const m = raw as Partial<MapDef>;
   if (
-    typeof m.id !== 'string' ||
-    !m.id.trim() ||
-    !m.bounds ||
-    !isVec3(m.bounds.min) ||
-    !isVec3(m.bounds.max) ||
-    !m.terrain ||
-    !Array.isArray(m.props) ||
-    !Array.isArray(m.zones)
+    typeof m.id !== 'string'
+    || !m.id.trim()
+    || !m.bounds
+    || !isVec3(m.bounds.min)
+    || !isVec3(m.bounds.max)
+    || !m.terrain
+    || !Array.isArray(m.props)
+    || !Array.isArray(m.zones)
   ) {
     throw new Error('Invalid MapDef JSON: missing required fields (id, bounds, terrain, props, zones)');
   }
   if (
-    m.bounds.min.x > m.bounds.max.x ||
-    m.bounds.min.y > m.bounds.max.y ||
-    m.bounds.min.z > m.bounds.max.z
+    m.bounds.min.x > m.bounds.max.x
+    || m.bounds.min.y > m.bounds.max.y
+    || m.bounds.min.z > m.bounds.max.z
   ) {
     throw new Error(`Invalid MapDef "${m.id}": bounds.min exceeds bounds.max`);
   }
@@ -199,15 +199,15 @@ export function parseMapDef(raw: unknown): MapDef {
   } else if (m.terrain.kind === 'heightfield') {
     const { cols, rows, cellSize, originX, originZ, heights } = m.terrain;
     if (
-      !Number.isInteger(cols) ||
-      cols < 2 ||
-      !Number.isInteger(rows) ||
-      rows < 2 ||
-      !(cellSize > 0) ||
-      !Number.isFinite(originX) ||
-      !Number.isFinite(originZ) ||
-      !heights ||
-      heights.length !== cols * rows
+      !Number.isInteger(cols)
+      || cols < 2
+      || !Number.isInteger(rows)
+      || rows < 2
+      || !(cellSize > 0)
+      || !Number.isFinite(originX)
+      || !Number.isFinite(originZ)
+      || !heights
+      || heights.length !== cols * rows
     ) {
       throw new Error(`Invalid heightfield terrain in "${m.id}"`);
     }

@@ -70,16 +70,16 @@ export function createBoardCamera(
   const held = new Set<string>();
   const abort = new AbortController();
 
-  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault(), { signal: abort.signal });
+  canvas.addEventListener('contextmenu', ev => ev.preventDefault(), { signal: abort.signal });
   window.addEventListener(
     'keydown',
-    (ev) => {
+    ev => {
       if (!CONTROL_KEYS.has(ev.code) || isEditableTarget(ev.target)) return;
       held.add(ev.code);
     },
     { signal: abort.signal },
   );
-  window.addEventListener('keyup', (ev) => held.delete(ev.code), { signal: abort.signal });
+  window.addEventListener('keyup', ev => held.delete(ev.code), { signal: abort.signal });
   window.addEventListener('blur', () => held.clear(), { signal: abort.signal });
 
   const obs = scene.onBeforeRenderObservable.add(() => {

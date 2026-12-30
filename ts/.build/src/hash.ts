@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import { relative, join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import pc from 'picocolors';
 
 import { isEquivalent } from './algo.ts';
 import { env, type Package } from './env.ts';
 import { type Manifest, updateManifest } from './manifest.ts';
-import { isClose, getHash } from './parse.ts';
+import { getHash, isClose } from './parse.ts';
 import { makeTask } from './task.ts';
 
 export async function hash(): Promise<void> {
@@ -55,7 +55,7 @@ export async function hash(): Promise<void> {
           }
           updateManifest({ hashed });
         },
-      }),
+      })
     ),
   );
 }
@@ -67,7 +67,7 @@ export async function symlinkTargetHashes(newLinks?: string[]) {
   await fs.promises.readdir(env.hashOutDir).then(files =>
     Promise.all(
       files.map(async symlink => {
-        const [, hash] = symlink.match(/^.+\.([0-9a-f]{8})(?:\.[^\.]*)?$/) ?? [];
+        const [, hash] = symlink.match(/^.+\.([0-9a-f]{8})(?:\.[^.]*)?$/) ?? [];
         if (!hash || (newLinks && !newLinks.some(l => l.endsWith(symlink)))) return;
         const absSymlink = join(env.hashOutDir, symlink);
         try {
@@ -75,7 +75,7 @@ export async function symlinkTargetHashes(newLinks?: string[]) {
           if (!stale) targetHashes[relative(env.outDir, resolve(env.hashOutDir, target))] = hash;
         } catch {}
       }),
-    ),
+    )
   );
   return targetHashes;
 }
@@ -117,6 +117,8 @@ async function hashAndLink(name: string) {
 
 const hashLog = (src: string, hashName: string, pkgName?: string): void =>
   env.log(
-    `${pkgName ? pc.gray(pkgName) + ' ' : ''}'${pc.cyan(src)}' -> '${pc.cyan(join('www', 'hashed', hashName))}'`,
+    `${pkgName ? pc.gray(pkgName) + ' ' : ''}'${pc.cyan(src)}' -> '${
+      pc.cyan(join('www', 'hashed', hashName))
+    }'`,
     'hash',
   );

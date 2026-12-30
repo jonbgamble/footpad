@@ -1,16 +1,16 @@
 import es from 'esbuild';
 import fs from 'node:fs';
-import { join, basename } from 'node:path';
 import pc from 'picocolors';
 
-import { definedMap } from './algo.ts';
 import { env, errorMark, warnMark } from './env.ts';
 import { type Manifest, updateManifest } from './manifest.ts';
+import { restartDevServer } from './server.ts';
 import { makeTask, stopTask } from './task.ts';
 
 let esbuildCtx: es.BuildContext | undefined;
+let devCtx: es.BuildContext | undefined;
 
-export async function esbuild(): Promise<[string, string] | undefined> {
+export async function esbuild(): Promise<[string, string | undefined] | undefined> {
   if (!env.begin('esbuild')) return undefined;
 
   const options: es.BuildOptions = {
@@ -33,19 +33,13 @@ export async function esbuild(): Promise<[string, string] | undefined> {
 
   await fs.promises.mkdir(env.jsOutDir, { recursive: true }).catch(() => {});
   return Promise.all([
-    inlineTask(),
     makeTask({
       key: 'bundle',
       ctx: 'esbuild',
       debounce: 300,
       noEnvStatus: true,
       globListOnly: true,
-      includes: env.building.flatMap(pkg =>
-        definedMap(
-          pkg.bundle.map(bundle => bundle.module),
-          path => ({ cwd: pkg.root, path }),
-        ),
-      ),
+      includes: env.building.flatMap(pkg => pkg.bundle.map(path => ({ cwd: pkg.root, path }))),
       execute: async entryPoints => {
         await esbuildCtx?.dispose();
         entryPoints.sort();
@@ -54,55 +48,55 @@ export async function esbuild(): Promise<[string, string] | undefined> {
         else {
           await esbuildCtx.rebuild();
           await esbuildCtx.dispose();
+          esbuildCtx = undefined;
         }
       },
     }),
+    devTask(),
   ]);
 }
 
 export async function stopEsbuild(): Promise<void> {
-  stopTask(['bundle', 'inline']);
-  await esbuildCtx?.dispose();
+  stopTask(['bundle', 'dev']);
+  await Promise.all([esbuildCtx?.dispose(), devCtx?.dispose()]);
   esbuildCtx = undefined;
+  devCtx = undefined;
 }
 
-function inlineTask() {
-  const js: Manifest = {};
-  const inlineToModule: Record<string, string> = {};
-  for (const [pkg, bundle] of env.tasks('bundle'))
-    if (bundle.inline)
-      inlineToModule[join(pkg.root, bundle.inline)] = bundle.module
-        ? basename(bundle.module, '.ts')
-        : basename(bundle.inline, '.inline.ts');
+function devTask(): Promise<string> | undefined {
+  const includes = env.building.flatMap(pkg => (pkg.dev ? [{ cwd: pkg.root, path: pkg.dev }] : []));
+  if (!includes.length) return undefined;
+
   return makeTask({
-    key: 'inline',
+    key: 'dev',
+    ctx: 'esbuild',
     debounce: 300,
-    includes: env.building.flatMap(pkg =>
-      definedMap(
-        pkg.bundle.map(b => b.inline),
-        path => ({ cwd: pkg.root, path }),
-      ),
-    ),
-    execute: (_, inlines) =>
-      Promise.all(
-        inlines.map(async inlineSrc => {
-          const moduleName = inlineToModule[inlineSrc];
-          try {
-            const res = await es.transform(await fs.promises.readFile(inlineSrc), {
-              minify: true,
-              loader: 'ts',
-              target: 'es2022',
-            });
-            esbuildLog(res.warnings);
-            js[moduleName] ??= {};
-            js[moduleName].inline = res.code;
-          } catch (e) {
-            if (e && typeof e === 'object' && 'errors' in e)
-              esbuildLog((e as es.TransformFailure).errors, true);
-            throw '';
-          }
-        }),
-      ).then(() => updateManifest({ js })),
+    noEnvStatus: true,
+    globListOnly: true,
+    includes,
+    execute: async entryPoints => {
+      await devCtx?.dispose();
+      if (!entryPoints.length) return;
+      await fs.promises.mkdir(env.buildTempDir, { recursive: true });
+      devCtx = await es.context({
+        entryPoints: [entryPoints[0]],
+        bundle: true,
+        splitting: false,
+        platform: 'node',
+        format: 'esm',
+        target: 'node24',
+        logLevel: 'silent',
+        outfile: env.devServerOut,
+        conditions: ['source'],
+        plugins: devPlugins,
+      });
+      if (env.watch) await devCtx.watch();
+      else {
+        await devCtx.rebuild();
+        await devCtx.dispose();
+        devCtx = undefined;
+      }
+    },
   });
 }
 
@@ -129,8 +123,8 @@ function esbuildLog(msgs: es.Message[], error = false): void {
     const line = msg.location?.line
       ? `:${msg.location.line}`
       : msg.location?.column
-        ? `:${msg.location.column}`
-        : '';
+      ? `:${msg.location.column}`
+      : '';
     const srcText = msg.location?.lineText;
     env.log(`${error ? errorMark : warnMark} - '${pc.cyan(file + line)}' - ${msg.text}`, 'esbuild');
     if (srcText) env.log('  ' + pc.magenta(srcText), 'esbuild');
@@ -152,6 +146,20 @@ const plugins = [
         env.begin('esbuild');
         env.setStatus('esbuild', result.errors.length > 0 ? -3 : 0);
         if (result.errors.length === 0) bundleManifest(result.metafile);
+      });
+    },
+  },
+];
+
+const devPlugins = [
+  {
+    name: 'onDevDone',
+    setup(build: es.PluginBuild) {
+      build.onEnd(async (result: es.BuildResult) => {
+        esbuildLog(result.errors, true);
+        esbuildLog(result.warnings);
+        env.setStatus('dev', result.errors.length > 0 ? -3 : 0);
+        if (result.errors.length === 0) await restartDevServer();
       });
     },
   },

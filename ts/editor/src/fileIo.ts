@@ -29,7 +29,9 @@ export async function saveJsonFile(suggestedName: string, data: unknown): Promis
       showSaveFilePicker?: (opts: {
         suggestedName: string;
         types: Array<{ description: string; accept: Record<string, string[]> }>;
-      }) => Promise<{ createWritable(): Promise<{ write(s: string): Promise<void>; close(): Promise<void> }> }>;
+      }) => Promise<
+        { createWritable(): Promise<{ write(s: string): Promise<void>; close(): Promise<void> }> }
+      >;
     }
   ).showSaveFilePicker;
 
@@ -83,13 +85,12 @@ export async function saveMapToServer(map: MapDef): Promise<boolean> {
 }
 
 export function serializeMapDef(map: MapDef): Record<string, unknown> {
-  const terrain =
-    map.terrain.kind === 'heightfield'
-      ? {
-          ...map.terrain,
-          heights: Array.from(map.terrain.heights, (h) => Math.round(h * 100) / 100),
-        }
-      : { ...map.terrain };
+  const terrain = map.terrain.kind === 'heightfield'
+    ? {
+      ...map.terrain,
+      heights: Array.from(map.terrain.heights, h => Math.round(h * 100) / 100),
+    }
+    : { ...map.terrain };
 
   const out: Record<string, unknown> = {
     id: map.id,

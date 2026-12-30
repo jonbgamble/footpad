@@ -8,5 +8,9 @@ ts/*/tsconfig.tsbuildinfo
 ts/.build/build/
 ts/.build/instance.lock
 
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
 .DS_Store
 ._*

@@ -1,22 +1,9 @@
-import {
-  ENV_OWNER_ID,
-  type MissionId,
-  type MissionState,
-  type PlannedAction,
-  type PlayerId,
-  type SafehouseState,
-  type TavernPosting,
-  type UnitState,
-} from 'lib/gameJunk';
+import { ENV_OWNER_ID, type MissionId, type MissionState, type PlannedAction, type PlayerId,
+  type SafehouseState, type TavernPosting, type UnitState } from 'lib/gameJunk';
 import { simulateManeuver } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
-import type {
-  ClientMessage,
-  PlaybackStep,
-  SafehouseCommand,
-  ShardMessage,
-  TavernCommand,
-} from 'lib/protocol';
+import type { ClientMessage, PlaybackStep, SafehouseCommand, ShardMessage,
+  TavernCommand } from 'lib/protocol';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
@@ -82,7 +69,7 @@ export class ShardServer {
   receive(playerId: PlayerId, msg: ClientMessage): void {
     switch (msg.type) {
       case 'mission.start':
-        this.handleMissionStart(playerId, msg.jobId).catch((err) => {
+        this.handleMissionStart(playerId, msg.jobId).catch(err => {
           this.send(playerId, {
             type: 'error',
             message: err instanceof Error ? err.message : String(err),
@@ -222,7 +209,7 @@ export class ShardServer {
     actions: PlannedAction[],
   ): { steps: PlaybackStep[]; interruptedAt?: { index: number; step: InterruptStep } } {
     const steps: PlaybackStep[] = [];
-    const byId = new Map(session.state.units.map((u) => [u.id, u]));
+    const byId = new Map(session.state.units.map(u => [u.id, u]));
 
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i]!;
@@ -286,7 +273,11 @@ export class ShardServer {
     };
   }
 
-  private validateActions(session: MissionSession, playerId: PlayerId, actions: PlannedAction[]): string | undefined {
+  private validateActions(
+    session: MissionSession,
+    playerId: PlayerId,
+    actions: PlannedAction[],
+  ): string | undefined {
     const sim = simulateManeuver(session.state.units, actions, session.world, { ownerId: playerId });
     return sim.ok ? undefined : sim.error;
   }
@@ -304,7 +295,7 @@ export class ShardServer {
         reason: interruptedAt.step.reason,
         bonusAp: interruptedAt.step.bonusAp,
       };
-      const unit = session.state.units.find((u) => u.id === interruptedAt.step.unitId);
+      const unit = session.state.units.find(u => u.id === interruptedAt.step.unitId);
       if (unit) unit.ap += interruptedAt.step.bonusAp;
     } else {
       session.deferredActions = [];
@@ -312,7 +303,13 @@ export class ShardServer {
     }
 
     this.broadcast(
-      { type: 'mission.playback', missionId: session.state.id, steps, state: session.state, turn: session.state.turn },
+      {
+        type: 'mission.playback',
+        missionId: session.state.id,
+        steps,
+        state: session.state,
+        turn: session.state.turn,
+      },
       session.participants,
     );
   }
@@ -351,7 +348,7 @@ export class ShardServer {
       case 'getState':
         break;
       case 'acceptJob':
-        this.handleMissionStart(playerId, command.jobId).catch((err) => {
+        this.handleMissionStart(playerId, command.jobId).catch(err => {
           this.send(playerId, {
             type: 'error',
             message: err instanceof Error ? err.message : String(err),
@@ -377,7 +374,7 @@ export class ShardServer {
         this.send(playerId, { type: 'tavern.postings', postings: [...this.tavernPostings.values()] });
         break;
       case 'postJob': {
-        const job = this.safehouses.get(playerId)?.jobs.find((j) => j.id === command.jobId);
+        const job = this.safehouses.get(playerId)?.jobs.find(j => j.id === command.jobId);
         if (!job) {
           this.send(playerId, { type: 'error', message: `Unknown job ${command.jobId}` });
           return;

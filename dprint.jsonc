@@ -1,0 +1,71 @@
+{
+  "lineWidth": 110,
+  "indentWidth": 2,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "typescript": {
+    "quoteStyle": "preferSingle",
+    "semicolons": "prefer",
+    "trailingCommas": "onlyMultiLine",
+    "arrowFunction.useParentheses": "preferNone",
+    "spaceSurroundingProperties": true,
+    "singleBodyPosition": "sameLine",
+    "operatorPosition": "nextLine",
+    "importDeclaration.preferHanging": true,
+    "importDeclaration.preferSingleLine": true,
+    // Wrap or hang long export declarations, parameter lists, and object/array literals:
+    "exportDeclaration.preferHanging": true,
+    "parameters.preferHanging": "always",
+    "arguments.preferHanging": "always"
+
+    // Always wrap multi-line imports to one specifier per line (Prettier default):
+    // "importDeclaration.forceMultiLine": "whenMultiple",
+    // "parameters.preferHanging": "onlySingleItem", // "always" | "onlySingleItem" | "never"
+    // "arguments.preferHanging": "onlySingleItem",  // "always" | "onlySingleItem" | "never"
+    // "objectExpression.preferSingleLine": true,
+    // "objectPattern.preferSingleLine": true,
+    // "arrayExpression.preferSingleLine": true,
+    // Brace/spacing tweaks:
+    // "importDeclaration.spaceSurroundingNamedImports": true,
+    // "quoteProps": "asNeeded"
+  },
+  "json": { "trailingCommas": "never", "array.preferSingleLine": true, "object.preferSingleLine": true },
+  "markdown": {
+    // "maintain" matches Prettier's default proseWrap: "preserve"
+    "textWrap": "maintain"
+    // "emphasisKind": "asterisks",
+    // "strongKind": "asterisks"
+  },
+  "malva": {
+    // CSS formatter (https://github.com/g-plane/malva)
+    "quotes": "preferSingle"
+    // "singleLineTopLevelDeclarations": true,
+    // "preferSingleLine": true,
+    // "hexCase": "lower"
+  },
+  "markup": {
+    // HTML formatter (https://github.com/g-plane/markup_fmt)
+    "quotes": "double",
+    "closingBracketSameLine": false
+    // "maxAttrsPerLine": 3,
+    // "preferAttrsSingleLine": true,
+    // "formatComments": false
+  },
+  "excludes": [
+    "**/node_modules",
+    "**/dist",
+    "ts/.build/build",
+    "www/js",
+    "www/hashed",
+    "www/manifest.json",
+    "pnpm-lock.yaml",
+    "**/*.tsbuildinfo"
+  ],
+  "plugins": [
+    "npm:@dprint/typescript@0.104.2",
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/markdown@0.31.1",
+    "npm:dprint-plugin-malva@0.16.2",
+    "npm:dprint-plugin-markup@0.28.0"
+  ]
+}

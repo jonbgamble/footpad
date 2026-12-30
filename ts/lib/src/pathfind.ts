@@ -80,8 +80,8 @@ export function findPathOnWorld(
   const straightDist = dist3(start, goal);
   if (straightDist < 0.05) return { reachable: true, points: [start], length: 0 };
   if (
-    (maxDist === undefined || straightDist <= maxDist + 1e-3) &&
-    segmentWalkable(query, start, goal, radius, height, units, ignoreUnitId, true)
+    (maxDist === undefined || straightDist <= maxDist + 1e-3)
+    && segmentWalkable(query, start, goal, radius, height, units, ignoreUnitId, true)
   ) {
     return { reachable: true, points: [start, goal], length: straightDist };
   }
@@ -174,8 +174,8 @@ export function findPathOnWorld(
       const goalG = cur.g + dist3(cur.pos, goal);
       const prevGoalG = bestG.get(GOAL_KEY);
       if (
-        (prevGoalG === undefined || goalG < prevGoalG) &&
-        segmentWalkable(query, cur.pos, goal, radius, height, units, ignoreUnitId, true)
+        (prevGoalG === undefined || goalG < prevGoalG)
+        && segmentWalkable(query, cur.pos, goal, radius, height, units, ignoreUnitId, true)
       ) {
         bestG.set(GOAL_KEY, goalG);
         cameFrom.set(GOAL_KEY, cur.key);
@@ -224,8 +224,8 @@ export function findPathOnWorld(
   while (anchor < raw.length - 1) {
     let far = raw.length - 1;
     while (
-      far > anchor + 1 &&
-      !segmentWalkable(query, raw[anchor]!, raw[far]!, radius, height, units, ignoreUnitId, true)
+      far > anchor + 1
+      && !segmentWalkable(query, raw[anchor]!, raw[far]!, radius, height, units, ignoreUnitId, true)
     ) {
       far--;
     }
@@ -363,10 +363,9 @@ export function findClampedPath(
       ignoreUnitId: unitId,
     });
     if (full.reachable && full.points.length >= 2) {
-      const clamped =
-        full.length <= maxDist
-          ? full
-          : truncatePath(full.points, maxDist, world, unitId, radius, height, allVols);
+      const clamped = full.length <= maxDist
+        ? full
+        : truncatePath(full.points, maxDist, world, unitId, radius, height, allVols);
       if (clamped) return finish(clamped.points, clamped.length);
     }
   }

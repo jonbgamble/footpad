@@ -12,7 +12,7 @@ import { stopManifest, updateManifest } from './manifest.ts';
 import { parsePackages } from './parse.ts';
 import { sync } from './sync.ts';
 import { makeTask, stopTask, taskOk } from './task.ts';
-import { tsc, stopTsc } from './tsc.ts';
+import { stopTsc, tsc } from './tsc.ts';
 
 export async function build(pkgs: string[]): Promise<void> {
   env.startTime = Date.now();
@@ -37,8 +37,9 @@ export async function build(pkgs: string[]): Promise<void> {
         .filter(x => !env.packages.has(x))
         .forEach(x => env.exit(`${errorMark} - unknown package '${pc.magenta(x)}'`));
 
-      env.building =
-        pkgs.length === 0 ? [...env.packages.values()] : definedUnique(pkgs.flatMap(p => env.deps(p)));
+      env.building = pkgs.length === 0
+        ? [...env.packages.values()]
+        : definedUnique(pkgs.flatMap(p => env.deps(p)));
 
       if (pkgs.length) env.log(`Building ${pc.gray(env.building.map(x => x.name).join(', '))}`);
     } finally {

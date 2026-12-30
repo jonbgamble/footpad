@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import ps from 'node:process';
 import pc from 'picocolors';
 
@@ -9,7 +9,8 @@ export interface Package {
   root: string; // absolute path to package.json parentdir
   name: string; // dirname of package root
   pkg: any; // package.json object
-  bundle: Bundle[]; // esbuild bundling
+  bundle: string[]; // esbuild browser entry globs
+  dev?: string; // esbuild node dev server entry
   hash: Hash[]; // files to symlink hash
   sync: Sync[]; // pre-bundle filesystem copies from package json
 }
@@ -17,11 +18,6 @@ export interface Package {
 export interface Hash {
   path: string; // glob for assets
   catalog?: string; // file to update with hashed filenames
-}
-
-export interface Bundle {
-  module?: string; // file glob for esm modules (esbuild entry points)
-  inline?: string; // inject this script into response html
 }
 
 export interface Sync {
@@ -40,6 +36,7 @@ export const env = new (class {
   readonly buildDir = join(this.tsDir, '.build');
   readonly lockFile = join(this.buildDir, 'instance.lock');
   readonly buildTempDir = join(this.buildDir, 'build');
+  readonly devServerOut = join(this.buildTempDir, 'dev.server.mjs');
   readonly logFile = join(this.buildTempDir, 'dev.log');
   readonly typesDir = join(this.tsDir, '@types');
   readonly cssOutDir = join(this.outDir, 'css');
@@ -79,9 +76,9 @@ export const env = new (class {
 
   buildOk(): boolean {
     return (
-      [...this.mustSucceed].every(isOk => isOk()) &&
-      isEquivalent(this.building, [...this.packages.values()]) &&
-      (['tsc', 'esbuild'] as const).map(b => this.status[b]).every(x => x === 0)
+      [...this.mustSucceed].every(isOk => isOk())
+      && isEquivalent(this.building, [...this.packages.values()])
+      && (['tsc', 'esbuild'] as const).map(b => this.status[b]).every(x => x === 0)
     );
   }
 
@@ -92,19 +89,18 @@ export const env = new (class {
     ];
     return definedUnique(depList(pkgName).map(name => this.packages.get(name)));
   }
-initLog(): void {
+  initLog(): void {
     fs.mkdirSync(this.buildTempDir, { recursive: true });
     fs.writeFileSync(this.logFile, '');
     this.logReady = true;
   }
 
   log(d: any, ctx = 'build'): void {
-    const text: string =
-      !d || typeof d === 'string' || d instanceof Buffer
-        ? String(d)
-        : Array.isArray(d)
-          ? d.join('\n')
-          : JSON.stringify(d);
+    const text: string = !d || typeof d === 'string' || d instanceof Buffer
+      ? String(d)
+      : Array.isArray(d)
+      ? d.join('\n')
+      : JSON.stringify(d);
 
     const prefix = (
       (this.logTime ? `${pc.gray(prettyTime())} ` : '') + (ctx && this.logCtx ? colorForCtx(ctx)(ctx) : '')
@@ -186,7 +182,7 @@ initLog(): void {
 
 export const trimLines = (s: string): string[] => s.split(/[\n\r\f]+/).filter(x => x.trim());
 
-export type Context = 'tsc' | 'esbuild' | 'sync' | 'hash' | 'web';
+export type Context = 'tsc' | 'esbuild' | 'sync' | 'hash' | 'web' | 'dev';
 
 const contextColors: Record<string, (text: string) => string> = {
   build: pc.green,
@@ -195,6 +191,7 @@ const contextColors: Record<string, (text: string) => string> = {
   sync: pc.cyan,
   hash: pc.blue,
   web: x => pc.bold(pc.magenta(x)),
+  dev: pc.magenta,
   pnpm: x => pc.bold(pc.gray(x)),
 };
 

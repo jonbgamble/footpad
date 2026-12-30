@@ -30,7 +30,11 @@
     "id": "stone-wall",
     "colliders": [
       {
-        "shape": { "kind": "box", "center": { "x": 0, "y": 1.2, "z": 0 }, "halfExtents": { "x": 3.0, "y": 1.2, "z": 0.3 } },
+        "shape": {
+          "kind": "box",
+          "center": { "x": 0, "y": 1.2, "z": 0 },
+          "halfExtents": { "x": 3.0, "y": 1.2, "z": 0.3 }
+        },
         "layers": ["move", "los", "projectile"],
         "surface": "stone"
       }
@@ -40,7 +44,11 @@
     "id": "low-crate",
     "colliders": [
       {
-        "shape": { "kind": "box", "center": { "x": 0, "y": 0.45, "z": 0 }, "halfExtents": { "x": 0.7, "y": 0.45, "z": 0.7 } },
+        "shape": {
+          "kind": "box",
+          "center": { "x": 0, "y": 0.45, "z": 0 },
+          "halfExtents": { "x": 0.7, "y": 0.45, "z": 0.7 }
+        },
         "layers": ["move", "los", "projectile", "walkable"],
         "surface": "wood"
       }
@@ -50,12 +58,21 @@
     "id": "plank-bridge",
     "colliders": [
       {
-        "shape": { "kind": "box", "center": { "x": 0, "y": 2.35, "z": 0 }, "halfExtents": { "x": 3.2, "y": 0.12, "z": 0.85 } },
+        "shape": {
+          "kind": "box",
+          "center": { "x": 0, "y": 2.35, "z": 0 },
+          "halfExtents": { "x": 3.2, "y": 0.12, "z": 0.85 }
+        },
         "layers": ["walkable", "los", "projectile"],
         "surface": "wood"
       },
       {
-        "shape": { "kind": "cylinder", "base": { "x": -2.9, "y": 0, "z": 0 }, "radius": 0.16, "height": 2.25 },
+        "shape": {
+          "kind": "cylinder",
+          "base": { "x": -2.9, "y": 0, "z": 0 },
+          "radius": 0.16,
+          "height": 2.25
+        },
         "layers": ["move", "los", "projectile"],
         "surface": "wood"
       },
@@ -70,7 +87,11 @@
     "id": "iron-gate",
     "colliders": [
       {
-        "shape": { "kind": "box", "center": { "x": 0, "y": 1.25, "z": 0 }, "halfExtents": { "x": 1.5, "y": 1.25, "z": 0.12 } },
+        "shape": {
+          "kind": "box",
+          "center": { "x": 0, "y": 1.25, "z": 0 },
+          "halfExtents": { "x": 1.5, "y": 1.25, "z": 0.12 }
+        },
         "layers": ["move", "projectile"],
         "surface": "stone"
       }

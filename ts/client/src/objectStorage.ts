@@ -88,9 +88,9 @@ export async function objectStorage<V, K extends IDBValidKey = IDBValidKey>(
       }
     },
     deleteDb: () =>
-      'indexedDB' in globalThis &&
-      'deleteDatabase' in globalThis.indexedDB &&
-      globalThis.indexedDB.deleteDatabase(dbInfo.db ?? dbInfo.store),
+      'indexedDB' in globalThis
+      && 'deleteDatabase' in globalThis.indexedDB
+      && globalThis.indexedDB.deleteDatabase(dbInfo.db ?? dbInfo.store),
     getVerified: async (key: K) => {
       const hashKey = await makeHashKey(key);
       const [value, expectedHash] = await Promise.all([
@@ -142,7 +142,7 @@ export async function objectStorage<V, K extends IDBValidKey = IDBValidKey>(
   ): AsyncGenerator<IDBCursorWithValue> {
     const store = objectStore(mode);
     const req = index ? store.index(index).openCursor(query, dir) : store.openCursor(query, dir);
-    return (async function* () {
+    return (async function*() {
       while (true) {
         const cursor = await promise<IDBCursorWithValue | null>(() => req);
         if (!cursor) break;
@@ -163,8 +163,9 @@ export function range<K extends IDBValidKey>(range: {
   const upperOpen = 'below' in range;
   const lower = range.above ?? range.min;
   const upper = range.below ?? range.max;
-  if (lower !== undefined && upper !== undefined)
+  if (lower !== undefined && upper !== undefined) {
     return IDBKeyRange.bound(lower, upper, lowerOpen, upperOpen);
+  }
   if (lower !== undefined) return IDBKeyRange.lowerBound(lower, lowerOpen);
   if (upper !== undefined) return IDBKeyRange.upperBound(upper, upperOpen);
   return undefined;
@@ -270,9 +271,9 @@ async function dbConnect(info: DbInfo): Promise<IDBDatabase> {
         else {
           const idx = store.index(name);
           if (
-            idx.keyPath !== keyPath ||
-            idx.unique !== !!options?.unique ||
-            idx.multiEntry !== !!options?.multiEntry
+            idx.keyPath !== keyPath
+            || idx.unique !== !!options?.unique
+            || idx.multiEntry !== !!options?.multiEntry
           ) {
             store.deleteIndex(name);
             store.createIndex(name, keyPath, options);

@@ -81,7 +81,9 @@ export class Playback implements PlaybackHost {
     canvas: HTMLCanvasElement,
     private readonly createActor: UnitActorFactory = createCapsuleActor,
   ) {
-    const board = createBoardScene(canvas, { getBounds: () => this.world?.map.bounds ?? { min: { x: -20, z: -20 }, max: { x: 20, z: 20 } } });
+    const board = createBoardScene(canvas, {
+      getBounds: () => this.world?.map.bounds ?? { min: { x: -20, z: -20 }, max: { x: 20, z: 20 } },
+    });
     this.engine = board.engine;
     this.scene = board.scene;
 
@@ -116,7 +118,7 @@ export class Playback implements PlaybackHost {
   }
 
   syncUnits(units: UnitState[]): void {
-    const activeIds = new Set(units.map((u) => u.id));
+    const activeIds = new Set(units.map(u => u.id));
     for (const [id, actor] of this.actors) {
       if (!activeIds.has(id)) {
         actor.dispose();
@@ -184,7 +186,7 @@ export class Playback implements PlaybackHost {
     const deltaYaw = shortestAngleDelta(startYaw, Math.atan2(dx, dz));
     if (Math.abs(deltaYaw) > 0.02) {
       const turnMs = Math.max(80, (Math.abs(deltaYaw) / TURN_SPEED_RAD_S) * 1000);
-      const turned = await this.tween(turnMs, (t) => {
+      const turned = await this.tween(turnMs, t => {
         const ease = t * (2 - t);
         actor.root.rotation.y = startYaw + deltaYaw * ease;
       });
@@ -195,7 +197,7 @@ export class Playback implements PlaybackHost {
     let curY = from.y;
     actor.setMoving(true);
     try {
-      return await this.tween(walkMs, (t) => {
+      return await this.tween(walkMs, t => {
         const x = from.x + dx * t;
         const z = from.z + dz * t;
         curY = this.world?.sampleGround(x, z, curY)?.y ?? from.y + dy * t;
@@ -223,11 +225,15 @@ export class Playback implements PlaybackHost {
     const fwdZ = Math.cos(actor.root.rotation.y);
 
     try {
-      return await this.tween(durationMs, (t) => {
+      return await this.tween(durationMs, t => {
         const pulse = Math.sin(t * Math.PI);
         const s = 1 + pulse * 0.12;
         actor.root.scaling.set(s, s, s);
-        actor.root.position.set(startPos.x + fwdX * pulse * 0.35, startPos.y, startPos.z + fwdZ * pulse * 0.35);
+        actor.root.position.set(
+          startPos.x + fwdX * pulse * 0.35,
+          startPos.y,
+          startPos.z + fwdZ * pulse * 0.35,
+        );
       });
     } finally {
       actor.root.scaling.set(1, 1, 1);
@@ -236,7 +242,7 @@ export class Playback implements PlaybackHost {
   }
 
   private tween(durationMs: number, update: (t: number) => void): Promise<boolean> {
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       let elapsed = 0;
       const obs = this.scene.onBeforeRenderObservable.add(() => {
         elapsed += this.engine.getDeltaTime();

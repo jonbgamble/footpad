@@ -1,46 +1,33 @@
-import {
-  type ColliderPart,
-  type PropCatalog,
-  type PropInstance,
-  type SurfaceKind,
-  type ZoneShape,
-} from './map.ts';
-import {
-  clipPolyY,
-  invRotateVec,
-  rotateVec,
-  rotationMatrix,
-  transformPoint,
-  type Aabb,
-  type Mat3,
-  type Vec3,
-} from './math.ts';
+import { type ColliderPart, type PropCatalog, type PropInstance, type SurfaceKind,
+  type ZoneShape } from './map.ts';
+import { type Aabb, clipPolyY, invRotateVec, type Mat3, rotateVec, rotationMatrix, transformPoint,
+  type Vec3 } from './math.ts';
 import type { RaycastHit } from './world.ts';
 
 export const EPS = 1e-6;
 
 export type CompiledShape =
   | {
-      kind: 'box';
-      center: Vec3;
-      halfExtents: Vec3;
-      pos: Vec3;
-      mat: Mat3;
-      scale: Vec3;
-      tilted: boolean;
-    }
+    kind: 'box';
+    center: Vec3;
+    halfExtents: Vec3;
+    pos: Vec3;
+    mat: Mat3;
+    scale: Vec3;
+    tilted: boolean;
+  }
   | {
-      // Cylinders remain upright in world space; use 'mesh' colliders for angled/complex shapes.
-      kind: 'cylinder';
-      base: Vec3;
-      radius: number;
-      height: number;
-    }
+    // Cylinders remain upright in world space; use 'mesh' colliders for angled/complex shapes.
+    kind: 'cylinder';
+    base: Vec3;
+    radius: number;
+    height: number;
+  }
   | {
-      kind: 'mesh';
-      positions: Float32Array;
-      indices: Uint32Array;
-    };
+    kind: 'mesh';
+    positions: Float32Array;
+    indices: Uint32Array;
+  };
 
 export interface CompiledCollider {
   propId: string;
@@ -57,7 +44,7 @@ export function compileProp(prop: PropInstance, catalog: PropCatalog): CompiledC
   const mat = rotationMatrix(prop.rotX ?? 0, prop.rotY ?? 0, prop.rotZ ?? 0);
   const scale = prop.scale ?? { x: 1, y: 1, z: 1 };
   const tilted = Boolean(prop.rotX || prop.rotZ);
-  return arch.colliders.map((part) => compilePart(prop.id, part, prop.pos, mat, scale, tilted));
+  return arch.colliders.map(part => compilePart(prop.id, part, prop.pos, mat, scale, tilted));
 }
 
 function compilePart(
@@ -345,10 +332,12 @@ export function raycastCylinder(
 
   // Bottom and top caps
   if (Math.abs(d.y) > EPS) {
-    for (const [capY, ny] of [
-      [minY, -1],
-      [maxY, 1],
-    ] as const) {
+    for (
+      const [capY, ny] of [
+        [minY, -1],
+        [maxY, 1],
+      ] as const
+    ) {
       const t = (capY - o.y) / d.y;
       if (t > 0 && t < bestT) {
         const hx = ox + d.x * t;
@@ -619,12 +608,12 @@ function cylinderIntersectsMesh(
 export function pointInZone(p: Vec3, shape: ZoneShape): boolean {
   if (shape.kind === 'box') {
     return (
-      p.x >= shape.min.x &&
-      p.x <= shape.max.x &&
-      p.y >= shape.min.y &&
-      p.y <= shape.max.y &&
-      p.z >= shape.min.z &&
-      p.z <= shape.max.z
+      p.x >= shape.min.x
+      && p.x <= shape.max.x
+      && p.y >= shape.min.y
+      && p.y <= shape.max.y
+      && p.z >= shape.min.z
+      && p.z <= shape.max.z
     );
   }
   if (shape.kind === 'cylinder') {

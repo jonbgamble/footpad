@@ -1,9 +1,9 @@
 import fg from 'fast-glob';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { dirname, join, basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
-import { env, type Package, type Hash } from './env.ts';
+import { env, type Hash, type Package } from './env.ts';
 
 export async function parsePackages(): Promise<void> {
   const packageJsonPaths = await glob('ts/[^@.]*/package.json');
@@ -92,14 +92,19 @@ async function parsePackage(root: string): Promise<Package> {
       .map(g => (typeof g === 'string' ? { path: normalize(g) } : normalizeObject(g))) as Hash[];
   }
 
-  if ('sync' in build)
+  if ('sync' in build) {
     pkgInfo.sync = Object.entries<string>(build.sync).map(x => ({
       src: normalize(x[0]),
       dest: normalize(x[1]),
     }));
+  }
 
   if ('bundle' in build) {
-    pkgInfo.bundle = [build.bundle].flat().map(b => (typeof b === 'string' ? { module: b } : b));
+    pkgInfo.bundle = [build.bundle].flat().filter((b): b is string => typeof b === 'string');
+  }
+
+  if (typeof build.dev === 'string') {
+    pkgInfo.dev = build.dev;
   }
   return pkgInfo;
 }

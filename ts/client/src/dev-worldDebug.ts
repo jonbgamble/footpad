@@ -13,7 +13,7 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { TacticalLayer, type PropCatalog } from 'lib/map';
+import { type PropCatalog, TacticalLayer } from 'lib/map';
 import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from 'lib/tacticalWorld';
 import type { TacticalWorld, UnitVolume } from 'lib/world';
 import type { Planner } from './planner';
@@ -37,7 +37,8 @@ export function mountDevWorldDebug(
 
   const panel = document.createElement('div');
   panel.className = 'dev-worldDebug';
-  panel.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;';
+  panel.style.cssText =
+    'margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;';
 
   const row = document.createElement('div');
   row.style.cssText = 'display:flex;gap:10px;align-items:center;';
@@ -57,11 +58,11 @@ export function mountDevWorldDebug(
   statusEl.style.cssText = 'margin-top:4px;opacity:0.85;font-family:monospace;font-size:11px;';
 
   row.append(
-    mkToggle('LOS rays', showLos, (v) => {
+    mkToggle('LOS rays', showLos, v => {
       showLos = v;
       if (!v) clearLosLines();
     }),
-    mkToggle('Colliders', showColliders, (v) => {
+    mkToggle('Colliders', showColliders, v => {
       showColliders = v;
       syncColliders();
     }),
@@ -110,7 +111,11 @@ export function mountDevWorldDebug(
         if (s.kind === 'box') {
           mesh = CreateBox(
             `dbg-${prop.id}-${idx}`,
-            { width: s.halfExtents.x * 2 + 0.04, height: s.halfExtents.y * 2 + 0.04, depth: s.halfExtents.z * 2 + 0.04 },
+            {
+              width: s.halfExtents.x * 2 + 0.04,
+              height: s.halfExtents.y * 2 + 0.04,
+              depth: s.halfExtents.z * 2 + 0.04,
+            },
             scene,
           );
           mesh.position.set(s.center.x, s.center.y, s.center.z);
@@ -125,12 +130,11 @@ export function mountDevWorldDebug(
         if (!mesh) return;
         mesh.parent = node;
         mesh.isPickable = false;
-        mesh.material =
-          (part.layers & TacticalLayer.WALKABLE) !== 0
-            ? matWalk
-            : (part.layers & TacticalLayer.MOVE) !== 0
-              ? matMove
-              : matLos;
+        mesh.material = (part.layers & TacticalLayer.WALKABLE) !== 0
+          ? matWalk
+          : (part.layers & TacticalLayer.MOVE) !== 0
+          ? matMove
+          : matLos;
       });
     }
   };
@@ -159,14 +163,13 @@ export function mountDevWorldDebug(
       });
     }
 
-    const key =
-      selectedId +
-      ':' +
-      volumes.map((v) => `${v.pos.x.toFixed(2)},${v.pos.y.toFixed(2)},${v.pos.z.toFixed(2)}`).join('|');
+    const key = selectedId
+      + ':'
+      + volumes.map(v => `${v.pos.x.toFixed(2)},${v.pos.y.toFixed(2)},${v.pos.z.toFixed(2)}`).join('|');
     if (key === lastKey) return;
     lastKey = key;
 
-    const obs = volumes.find((v) => v.id === selectedId);
+    const obs = volumes.find(v => v.id === selectedId);
     if (!obs) {
       clearLosLines();
       return;
@@ -179,7 +182,7 @@ export function mountDevWorldDebug(
     for (const target of volumes) {
       if (target.id === obs.id) continue;
       const res = world.checkLos(obs, target, volumes);
-      const targetName = mission.units.find((u) => u.id === target.id)?.name ?? target.id;
+      const targetName = mission.units.find(u => u.id === target.id)?.name ?? target.id;
       const pct = Math.round(res.visibility * 100);
       summary.push(
         res.clear
@@ -190,10 +193,10 @@ export function mountDevWorldDebug(
       const end = res.clear
         ? new Vector3(target.pos.x, target.pos.y + target.height * 0.72, target.pos.z)
         : new Vector3(
-            res.blockedBy?.point.x ?? target.pos.x,
-            res.blockedBy?.point.y ?? target.pos.y + 1.2,
-            res.blockedBy?.point.z ?? target.pos.z,
-          );
+          res.blockedBy?.point.x ?? target.pos.x,
+          res.blockedBy?.point.y ?? target.pos.y + 1.2,
+          res.blockedBy?.point.z ?? target.pos.z,
+        );
 
       const lineKey = `${obs.id}-${target.id}`;
       activeKeys.add(lineKey);

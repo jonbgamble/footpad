@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
         planner.setWorld(activeWorld);
         renderHud();
       })
-      .catch((err) => {
+      .catch(err => {
         loadingMapId = undefined;
         turnBannerEl.textContent = 'load error';
         console.error(`Failed to load map "${mapId}":`, err);
@@ -55,7 +55,7 @@ async function boot(): Promise<void> {
   const getAttackTarget = () => {
     const mission = player.snapshot.mission;
     if (!mission) return undefined;
-    const unit = mission.units.find((u) => u.id === planner.selectedUnitId && u.ownerId !== ENV_OWNER_ID);
+    const unit = mission.units.find(u => u.id === planner.selectedUnitId && u.ownerId !== ENV_OWNER_ID);
     if (!unit) return undefined;
     let best: (typeof mission.units)[number] | undefined;
     let bestDist = Infinity;
@@ -80,13 +80,15 @@ async function boot(): Promise<void> {
     turnBannerEl.className = isEnvTurn ? 'env' : '';
 
     const canPlan = Boolean(mission && mission.phase === 'planning' && mission.turn === 'player');
-    const unit = mission?.units.find((u) => u.id === planner.selectedUnitId && u.ownerId !== ENV_OWNER_ID);
+    const unit = mission?.units.find(u => u.id === planner.selectedUnitId && u.ownerId !== ENV_OWNER_ID);
     const hasPlan = Boolean(mission && mission.plan.length > 0);
     const sim = mission && hasPlan ? simulateManeuver(mission.units, mission.plan, activeWorld) : undefined;
 
     if (unit) {
       const remAp = sim?.ok ? (sim.remainingAp.get(unit.id) ?? unit.ap) : unit.ap;
-      apReadoutEl.textContent = hasPlan && remAp !== unit.ap ? `${unit.ap}→${remAp}/${unit.maxAp} AP` : `${unit.ap}/${unit.maxAp} AP`;
+      apReadoutEl.textContent = hasPlan && remAp !== unit.ap
+        ? `${unit.ap}→${remAp}/${unit.maxAp} AP`
+        : `${unit.ap}/${unit.maxAp} AP`;
     } else {
       apReadoutEl.textContent = '';
     }
@@ -101,7 +103,9 @@ async function boot(): Promise<void> {
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.code !== 'Space' || ev.repeat) return;
     const target = ev.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return;
+    }
     const mission = player.snapshot.mission;
     if (mission && mission.phase === 'planning' && mission.turn === 'player' && mission.plan.length > 0) {
       ev.preventDefault();
@@ -135,7 +139,7 @@ async function boot(): Promise<void> {
   });
 }
 
-boot().catch((err) => {
+boot().catch(err => {
   turnBannerEl.textContent = 'boot error';
   console.error('Client boot failed:', err);
 });

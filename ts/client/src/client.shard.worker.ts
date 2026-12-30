@@ -11,7 +11,7 @@ interface WorkerScope {
 
 const scope = globalThis as unknown as WorkerScope;
 const shard = new ShardServer(
-  createDevSandboxConfig(async (mapId) => {
+  createDevSandboxConfig(async mapId => {
     await initManifest();
     return loadMapBundle(mapId);
   }),
@@ -20,10 +20,10 @@ const localPlayerId = 'local';
 
 shard.connect({
   playerId: localPlayerId,
-  send: (msg) => scope.postMessage(msg),
+  send: msg => scope.postMessage(msg),
 });
 
-scope.addEventListener('message', (ev) => {
+scope.addEventListener('message', ev => {
   try {
     shard.receive(localPlayerId, ev.data);
   } catch (err) {

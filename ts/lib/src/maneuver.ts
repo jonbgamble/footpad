@@ -1,7 +1,7 @@
 import { getAbilityDef } from './ability.ts';
 import type { MovePace, PlannedAction, PlayerId, UnitId, UnitState } from './gameJunk.ts';
 import { dist3, type Vec3 } from './math.ts';
-import { findClampedPath, type ClampedPath } from './pathfind.ts';
+import { type ClampedPath, findClampedPath } from './pathfind.ts';
 import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from './tacticalWorld.ts';
 import type { TacticalWorld, UnitVolume } from './world.ts';
 
@@ -65,33 +65,33 @@ export function resolveClampedMove(
 
 export type ResolvedAction =
   | {
-      kind: 'move';
-      action: Extract<PlannedAction, { kind: 'move' }>;
-      apCost: number;
-      pace: MovePace;
-      points: Vec3[];
-      distance: number;
-      facing: number;
-    }
+    kind: 'move';
+    action: Extract<PlannedAction, { kind: 'move' }>;
+    apCost: number;
+    pace: MovePace;
+    points: Vec3[];
+    distance: number;
+    facing: number;
+  }
   | {
-      kind: 'ability';
-      action: Extract<PlannedAction, { kind: 'ability' }>;
-      apCost: number;
-    };
+    kind: 'ability';
+    action: Extract<PlannedAction, { kind: 'ability' }>;
+    apCost: number;
+  };
 
 export type ManeuverSimulation =
   | {
-      ok: true;
-      resolved: ResolvedAction[];
-      remainingAp: ReadonlyMap<UnitId, number>;
-      finalPositions: ReadonlyMap<UnitId, Vec3>;
-      finalFacings: ReadonlyMap<UnitId, number>;
-    }
+    ok: true;
+    resolved: ResolvedAction[];
+    remainingAp: ReadonlyMap<UnitId, number>;
+    finalPositions: ReadonlyMap<UnitId, Vec3>;
+    finalFacings: ReadonlyMap<UnitId, number>;
+  }
   | {
-      ok: false;
-      error: string;
-      actionIndex: number;
-    };
+    ok: false;
+    error: string;
+    actionIndex: number;
+  };
 
 interface SimUnit {
   unit: UnitState;
@@ -121,7 +121,7 @@ export function simulateManeuver(
   }
 
   const currentVolumes = (): UnitVolume[] =>
-    [...simById.values()].map((s) => ({
+    [...simById.values()].map(s => ({
       id: s.unit.id,
       pos: s.pos,
       radius: DEFAULT_UNIT_RADIUS,

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import pc from 'picocolors';
 
-import { shallowSort, isContained } from './algo.ts';
+import { isContained, shallowSort } from './algo.ts';
 import { env } from './env.ts';
 import { getHash } from './parse.ts';
 
@@ -14,7 +14,7 @@ const manifest = {
 };
 let writeTimer: NodeJS.Timeout;
 
-type SplitAsset = { hash?: string; path?: string; imports?: string[]; inline?: string };
+type SplitAsset = { hash?: string; path?: string; imports?: string[] };
 
 export type Manifest = Record<string, SplitAsset>;
 export type ManifestUpdate = Partial<Omit<typeof manifest, 'dirty'>>;
@@ -49,7 +49,8 @@ async function writeManifest() {
 
   let commit = 'dev';
   try {
-    commit = cps.execSync('git rev-parse -q HEAD', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    commit = cps.execSync('git rev-parse -q HEAD', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .trim();
   } catch {}
 
   const payload = JSON.stringify(

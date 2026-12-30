@@ -9,26 +9,12 @@ import { isEditableTarget } from 'client/camera';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'client/mapLoader';
 import { MapRenderer } from 'client/mapRenderer';
 import { parseMapDef, parsePropCatalog } from 'lib/map';
-import {
-  fetchServerMapList,
-  pickJsonFile,
-  saveJsonFile,
-  saveMapToServer,
-  serializeMapDef,
-} from './fileIo';
+import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer, serializeMapDef } from './fileIo';
 import { MapOverlay } from './mapOverlay';
 import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels';
 import { createBlankMap, MapStore } from './mapStore';
-import {
-  createPlacePropTool,
-  createSculptTool,
-  createSelectTool,
-  createTestQueryTool,
-  type ActiveMapToolId,
-  type MapTool,
-  type SculptBrushOp,
-  type ToolContext,
-} from './mapTools';
+import { type ActiveMapToolId, createPlacePropTool, createSculptTool, createSelectTool, createTestQueryTool,
+  type MapTool, type SculptBrushOp, type ToolContext } from './mapTools';
 
 export interface EditorModeContext {
   readonly scene: Scene;
@@ -38,11 +24,19 @@ export interface EditorModeContext {
   readonly rightPanel: HTMLElement;
   readonly fileActions: HTMLElement;
   readonly docStatus: HTMLElement;
-  setBoundsProvider(fn: (() => { min: { x: number; z: number }; max: { x: number; z: number } }) | undefined): void;
+  setBoundsProvider(
+    fn: (() => { min: { x: number; z: number }; max: { x: number; z: number } }) | undefined,
+  ): void;
 }
 
 function createCheckerMaterial(scene: Scene): { mat: StandardMaterial; tex: DynamicTexture } {
-  const tex = new DynamicTexture('editorChecker', { width: 2, height: 2 }, scene, false, Texture.NEAREST_SAMPLINGMODE);
+  const tex = new DynamicTexture(
+    'editorChecker',
+    { width: 2, height: 2 },
+    scene,
+    false,
+    Texture.NEAREST_SAMPLINGMODE,
+  );
   const ctx = tex.getContext();
   ctx.fillStyle = '#3a4046';
   ctx.fillRect(0, 0, 1, 1);
@@ -121,7 +115,7 @@ export function createMapEditorMode(): EditorMode {
         sculptOp: opts.sculptOp,
         brushRadius: opts.brushRadius,
         brushStrength: opts.brushStrength,
-        setStatus: (text) => {
+        setStatus: text => {
           opts.testStatus = text;
           refreshPanels();
         },
@@ -213,7 +207,7 @@ export function createMapEditorMode(): EditorMode {
         }
       });
 
-      fetchServerMapList().then((list) => {
+      fetchServerMapList().then(list => {
         if (!list) return;
         serverMapsAvailable = true;
         for (const id of list) knownMaps.add(id);
@@ -223,8 +217,9 @@ export function createMapEditorMode(): EditorMode {
 
       const saveCurrentMap = async () => {
         if (
-          document.activeElement instanceof HTMLInputElement &&
-          (ctx.leftPanel.contains(document.activeElement) || ctx.rightPanel.contains(document.activeElement))
+          document.activeElement instanceof HTMLInputElement
+          && (ctx.leftPanel.contains(document.activeElement)
+            || ctx.rightPanel.contains(document.activeElement))
         ) {
           document.activeElement.dispatchEvent(new Event('change'));
         }
@@ -241,8 +236,9 @@ export function createMapEditorMode(): EditorMode {
       };
 
       const btnNew = mkBtn('New Flat', () => store.loadMap(createBlankMap('untitled', 60, 60, 'flat')));
-      const btnNewHf = mkBtn('New Heightfield', () =>
-        store.loadMap(createBlankMap('untitled', 60, 60, 'heightfield', 2)),
+      const btnNewHf = mkBtn(
+        'New Heightfield',
+        () => store.loadMap(createBlankMap('untitled', 60, 60, 'heightfield', 2)),
       );
       const btnSave = mkBtn('Save', () => {
         saveCurrentMap();
@@ -294,7 +290,9 @@ export function createMapEditorMode(): EditorMode {
 
       const refreshTopBar = () => {
         const snap = store.snapshot;
-        ctx.docStatus.textContent = `${snap.map.id}${snap.dirty ? ' *' : ''} · ${snap.map.props.length} props`;
+        ctx.docStatus.textContent = `${snap.map.id}${
+          snap.dirty ? ' *' : ''
+        } · ${snap.map.props.length} props`;
         ctx.docStatus.className = snap.dirty ? 'dirty' : '';
         btnUndo.disabled = !snap.canUndo;
         btnRedo.disabled = !snap.canRedo;
@@ -335,10 +333,9 @@ export function createMapEditorMode(): EditorMode {
         if (change === 'full') {
           overlay.setBrushRing();
           if (activeToolId === 'sculpt') {
-            opts.testStatus =
-              snap.map.terrain.kind === 'flat'
-                ? 'Map is flat — convert to heightfield in the panel to sculpt'
-                : '';
+            opts.testStatus = snap.map.terrain.kind === 'flat'
+              ? 'Map is flat — convert to heightfield in the panel to sculpt'
+              : '';
           } else if (activeToolId === 'test') {
             activeTool.deactivate?.(makeToolCtx());
             activeTool.activate?.(makeToolCtx());
@@ -357,7 +354,7 @@ export function createMapEditorMode(): EditorMode {
         syncCheatSheet();
       });
 
-      const pointerObs = ctx.scene.onPointerObservable.add((info) => {
+      const pointerObs = ctx.scene.onPointerObservable.add(info => {
         const tctx = makeToolCtx();
         if (info.type === PointerEventTypes.POINTERDOWN && info.event.button === 0) {
           activeTool.onPointerDown?.(tctx, ctx.scene.pointerX, ctx.scene.pointerY, info.event.shiftKey);
@@ -376,12 +373,12 @@ export function createMapEditorMode(): EditorMode {
       };
       window.addEventListener(
         'pointerup',
-        (ev) => {
+        ev => {
           if (ev.button === 0) activeTool.onPointerUp?.(makeToolCtx());
         },
         { signal: abort.signal },
       );
-      window.addEventListener('keyup', (ev) => setShift(ev.shiftKey), { signal: abort.signal });
+      window.addEventListener('keyup', ev => setShift(ev.shiftKey), { signal: abort.signal });
       window.addEventListener(
         'blur',
         () => {
@@ -392,7 +389,7 @@ export function createMapEditorMode(): EditorMode {
       );
       window.addEventListener(
         'keydown',
-        (ev) => {
+        ev => {
           setShift(ev.shiftKey);
           if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.code === 'KeyS') {
             ev.preventDefault();
@@ -413,19 +410,22 @@ export function createMapEditorMode(): EditorMode {
             activeTool.onPointerUp?.(makeToolCtx());
             if (store.deleteSelection()) ev.preventDefault();
           } else if (
-            !ev.ctrlKey &&
-            !ev.metaKey &&
-            !ev.altKey &&
-            (ev.code === 'KeyX' || ev.code === 'KeyY' || ev.code === 'KeyZ')
+            !ev.ctrlKey
+            && !ev.metaKey
+            && !ev.altKey
+            && (ev.code === 'KeyX' || ev.code === 'KeyY' || ev.code === 'KeyZ')
           ) {
             const sel = store.snapshot.selection;
             if (sel?.kind !== 'prop') return;
             ev.preventDefault();
-            const axis: 'rotX' | 'rotY' | 'rotZ' =
-              ev.code === 'KeyX' ? 'rotX' : ev.code === 'KeyY' ? 'rotY' : 'rotZ';
+            const axis: 'rotX' | 'rotY' | 'rotZ' = ev.code === 'KeyX'
+              ? 'rotX'
+              : ev.code === 'KeyY'
+              ? 'rotY'
+              : 'rotZ';
             const stepDeg = ev.shiftKey ? 5 : 45;
-            store.commit((d) => {
-              const p = d.props.find((x) => x.id === sel.id);
+            store.commit(d => {
+              const p = d.props.find(x => x.id === sel.id);
               if (!p) return;
               const curDeg = Math.round(((p[axis] ?? 0) * 180) / Math.PI);
               const nextDeg = (curDeg + stepDeg) % 360;

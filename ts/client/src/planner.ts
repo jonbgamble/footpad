@@ -12,7 +12,8 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
-import { ENV_OWNER_ID, type MissionState, type MovePace, type PlannedAction, type UnitId } from 'lib/gameJunk';
+import { ENV_OWNER_ID, type MissionState, type MovePace, type PlannedAction,
+  type UnitId } from 'lib/gameJunk';
 import { metersPerAp, resolveClampedMove, simulateManeuver } from 'lib/maneuver';
 import { roundVec3, type Vec3 } from 'lib/math';
 import { samplePathIntervals } from 'lib/pathfind';
@@ -68,9 +69,9 @@ export class Planner {
     this.pipMat.emissiveColor = Color3.White();
     this.pipMat.disableLighting = true;
 
-    this.unsubPlayer = player.subscribe((snap) => this.syncMission(snap.mission));
+    this.unsubPlayer = player.subscribe(snap => this.syncMission(snap.mission));
 
-    this.pointerObs = scene.onPointerObservable.add((info) => {
+    this.pointerObs = scene.onPointerObservable.add(info => {
       if (info.type === PointerEventTypes.POINTERTAP && info.event.button === 0) {
         this.handleTap();
       }
@@ -81,10 +82,9 @@ export class Planner {
       this.elapsedS += dt;
 
       const mission = this.player.snapshot.mission;
-      const root =
-        mission?.turn === 'player' && this.selectedId
-          ? this.playback.getActorRoot(this.selectedId)
-          : undefined;
+      const root = mission?.turn === 'player' && this.selectedId
+        ? this.playback.getActorRoot(this.selectedId)
+        : undefined;
       this.selectRing.isVisible = Boolean(root);
       if (root) {
         this.selectRing.position.set(root.position.x, root.position.y + RING_Y, root.position.z);
@@ -150,9 +150,9 @@ export class Planner {
     }
     const sim = simulateManeuver(mission.units, mission.plan, this.world);
     if (!sim.ok) return;
-    const move = sim.resolved.find((r) => r.kind === 'move');
+    const move = sim.resolved.find(r => r.kind === 'move');
     if (!move || move.points.length < 2) return;
-    const unit = mission.units.find((u) => u.id === move.action.unitId);
+    const unit = mission.units.find(u => u.id === move.action.unitId);
     if (!unit) return;
 
     const { scene } = this.playback;
@@ -215,7 +215,7 @@ export class Planner {
   }
 
   private syncMission(mission: MissionState | undefined): void {
-    const activeIds = new Set(mission?.units.map((u) => u.id) ?? []);
+    const activeIds = new Set(mission?.units.map(u => u.id) ?? []);
     for (const [id, proxy] of this.pickProxies) {
       if (!activeIds.has(id)) {
         proxy.dispose();
@@ -224,7 +224,7 @@ export class Planner {
     }
 
     if (mission) {
-      const playerUnits = mission.units.filter((u) => u.ownerId !== ENV_OWNER_ID);
+      const playerUnits = mission.units.filter(u => u.ownerId !== ENV_OWNER_ID);
       for (const unit of playerUnits) {
         if (this.pickProxies.has(unit.id)) continue;
         const root = this.playback.getActorRoot(unit.id);
@@ -242,7 +242,7 @@ export class Planner {
         this.pickProxies.set(unit.id, proxy);
       }
 
-      if (!this.selectedId || !playerUnits.some((u) => u.id === this.selectedId)) {
+      if (!this.selectedId || !playerUnits.some(u => u.id === this.selectedId)) {
         this.selectUnit(playerUnits[0]?.id);
       }
     } else {
@@ -257,7 +257,7 @@ export class Planner {
     const pick = scene.pick(
       scene.pointerX,
       scene.pointerY,
-      (mesh) =>
+      mesh =>
         Boolean((mesh.metadata as { unitId?: UnitId } | null)?.unitId) || this.playback.isWalkableMesh(mesh),
     );
     if (!pick?.hit || !pick.pickedMesh) return;
@@ -272,20 +272,27 @@ export class Planner {
 
     const mission = this.player.snapshot.mission;
     if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
-    const unit = mission.units.find((u) => u.id === this.selectedId && u.ownerId !== ENV_OWNER_ID);
+    const unit = mission.units.find(u => u.id === this.selectedId && u.ownerId !== ENV_OWNER_ID);
     if (!unit || unit.ap <= 0) return;
 
     const pt = roundVec3(pick.pickedPoint);
     const ground = this.world?.sampleGround(pt.x, pt.z, pt.y);
     const target = ground ? roundVec3({ x: pt.x, y: ground.y, z: pt.z }) : pt;
     const volumes = mission.units.map(unitToVolume);
-    const clamped = resolveClampedMove(unit, unit.position, target, unit.ap, this.currentPace, this.world, volumes);
+    const clamped = resolveClampedMove(
+      unit,
+      unit.position,
+      target,
+      unit.ap,
+      this.currentPace,
+      this.world,
+      volumes,
+    );
     if (!clamped) return;
 
-    const action: PlannedAction =
-      this.currentPace === 'walk'
-        ? { unitId: unit.id, kind: 'move', to: clamped.to }
-        : { unitId: unit.id, kind: 'move', to: clamped.to, pace: this.currentPace };
+    const action: PlannedAction = this.currentPace === 'walk'
+      ? { unitId: unit.id, kind: 'move', to: clamped.to }
+      : { unitId: unit.id, kind: 'move', to: clamped.to, pace: this.currentPace };
 
     this.player.setPlan([action], false);
   }

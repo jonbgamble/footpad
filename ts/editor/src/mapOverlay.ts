@@ -10,7 +10,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { buildColliderMesh } from 'client/mapRenderer';
-import { TacticalLayer, type MapDef, type PropCatalog, type TerrainDef, type ZoneKind } from 'lib/map';
+import { type MapDef, type PropCatalog, TacticalLayer, type TerrainDef, type ZoneKind } from 'lib/map';
 import type { Vec3 } from 'lib/math';
 import { sampleTerrain } from 'lib/terrain';
 import type { LosResult, PathResult } from 'lib/world';
@@ -147,7 +147,7 @@ export class MapOverlay {
       if (path?.reachable && path.points.length >= 2) {
         const line = CreateLines(
           'test-path',
-          { points: path.points.map((p) => new Vector3(p.x, p.y + 0.12, p.z)) },
+          { points: path.points.map(p => new Vector3(p.x, p.y + 0.12, p.z)) },
           this.scene,
         );
         line.color = new Color3(0.35, 0.95, 0.5);
@@ -160,10 +160,10 @@ export class MapOverlay {
         const end = los.clear
           ? new Vector3(to.x, to.y + 1.3, to.z)
           : new Vector3(
-              los.blockedBy?.point.x ?? to.x,
-              los.blockedBy?.point.y ?? to.y + 1.3,
-              los.blockedBy?.point.z ?? to.z,
-            );
+            los.blockedBy?.point.x ?? to.x,
+            los.blockedBy?.point.y ?? to.y + 1.3,
+            los.blockedBy?.point.z ?? to.z,
+          );
         const losLine: LinesMesh = CreateLines('test-los', { points: [eyeA, end] }, this.scene);
         losLine.color = los.clear ? new Color3(0.45, 0.95, 1) : new Color3(0.98, 0.3, 0.3);
         losLine.isPickable = false;
@@ -246,7 +246,7 @@ export class MapOverlay {
       if (pts.length >= 2) {
         const line = CreateLines(
           `wp-line-${group}`,
-          { points: pts.map((p) => new Vector3(p.x, p.y + 0.35, p.z)) },
+          { points: pts.map(p => new Vector3(p.x, p.y + 0.35, p.z)) },
           this.scene,
         );
         line.color = new Color3(0.98, 0.82, 0.35);
@@ -254,8 +254,8 @@ export class MapOverlay {
         line.parent = root;
       }
       pts.forEach((pt, index) => {
-        const selected =
-          selection?.kind === 'waypoint' && selection.group === group && selection.index === index;
+        const selected = selection?.kind === 'waypoint' && selection.group === group
+          && selection.index === index;
         const sphere = CreateSphere(`wp-${group}-${index}`, { diameter: selected ? 0.65 : 0.45 }, this.scene);
         sphere.position.set(pt.x, pt.y + 0.35, pt.z);
         const mat = new StandardMaterial(`wp-mat-${group}-${index}`, this.scene);
@@ -303,12 +303,11 @@ export class MapOverlay {
         if (!mesh) return;
         mesh.parent = node;
         mesh.isPickable = false;
-        mesh.material =
-          (part.layers & TacticalLayer.WALKABLE) !== 0
-            ? matWalk
-            : (part.layers & TacticalLayer.MOVE) !== 0
-              ? matMove
-              : matLos;
+        mesh.material = (part.layers & TacticalLayer.WALKABLE) !== 0
+          ? matWalk
+          : (part.layers & TacticalLayer.MOVE) !== 0
+          ? matMove
+          : matLos;
       });
     }
     this.collidersRoot = root;
@@ -318,7 +317,7 @@ export class MapOverlay {
     this.selectionNode?.dispose(false, true);
     this.selectionNode = undefined;
     if (!selection || selection.kind !== 'prop') return;
-    const prop = map.props.find((p) => p.id === selection.id);
+    const prop = map.props.find(p => p.id === selection.id);
     if (!prop) return;
     const arch = catalog[prop.archetype];
     if (!arch || arch.colliders.length === 0) return;

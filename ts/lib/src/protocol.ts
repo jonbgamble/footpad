@@ -1,14 +1,5 @@
-import type {
-  MissionId,
-  MissionState,
-  MovePace,
-  PlannedAction,
-  PlayerId,
-  SafehouseState,
-  TavernPosting,
-  TurnOwner,
-  UnitId,
-} from './gameJunk.ts';
+import type { MissionId, MissionState, MovePace, PlannedAction, PlayerId, SafehouseState, TavernPosting,
+  TurnOwner, UnitId } from './gameJunk.ts';
 import type { Vec3 } from './math.ts';
 
 export type PlaybackStep =
@@ -40,7 +31,13 @@ export type ClientMessage =
 export type ShardMessage =
   | { type: 'ready'; playerId: PlayerId }
   | { type: 'mission.state'; state: MissionState }
-  | { type: 'mission.playback'; missionId: MissionId; steps: PlaybackStep[]; state: MissionState; turn?: TurnOwner }
+  | {
+    type: 'mission.playback';
+    missionId: MissionId;
+    steps: PlaybackStep[];
+    state: MissionState;
+    turn?: TurnOwner;
+  }
   | { type: 'safehouse.state'; state: SafehouseState }
   | { type: 'tavern.postings'; postings: TavernPosting[] }
   | { type: 'tavern.chat'; from: PlayerId; text: string }

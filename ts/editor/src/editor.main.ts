@@ -37,7 +37,7 @@ async function selectMode(mode: EditorMode): Promise<void> {
     rightPanel: rightPanelEl,
     fileActions: fileActionsEl,
     docStatus: docStatusEl,
-    setBoundsProvider: (fn) => {
+    setBoundsProvider: fn => {
       getBounds = fn;
     },
   });
@@ -57,7 +57,7 @@ function renderTabs(): void {
 
 initManifest()
   .then(() => selectMode(modes[0]!))
-  .catch((err) => {
+  .catch(err => {
     docStatusEl.textContent = 'Boot error';
     console.error('Failed to mount editor mode:', err);
   });

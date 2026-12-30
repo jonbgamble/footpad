@@ -1,34 +1,13 @@
 import type { UnitId, UnitState } from './gameJunk.ts';
-import {
-  EPS,
-  compileProp,
-  cylinderIntersectsCollider,
-  pointInZone,
-  rayIntersectsAabb,
-  raycastCollider,
-  raycastCylinder,
-  type CompiledCollider,
-} from './geometry.ts';
-import {
-  TacticalLayer,
-  type MapDef,
-  type MapDynamicState,
-  type PropCatalog,
-  type PropInstance,
-  type ZoneDef,
-} from './map.ts';
+import { type CompiledCollider, compileProp, cylinderIntersectsCollider, EPS, pointInZone, raycastCollider,
+  raycastCylinder, rayIntersectsAabb } from './geometry.ts';
+import { type MapDef, type MapDynamicState, type PropCatalog, type PropInstance, TacticalLayer,
+  type ZoneDef } from './map.ts';
 import type { Vec3 } from './math.ts';
-import { STEP_HEIGHT, findPathOnWorld } from './pathfind.ts';
-import { TERRAIN_LAYERS, raycastTerrain, sampleTerrain } from './terrain.ts';
-import type {
-  GroundSample,
-  LosResult,
-  PathOptions,
-  PathResult,
-  RaycastHit,
-  TacticalWorld,
-  UnitVolume,
-} from './world.ts';
+import { findPathOnWorld, STEP_HEIGHT } from './pathfind.ts';
+import { raycastTerrain, sampleTerrain, TERRAIN_LAYERS } from './terrain.ts';
+import type { GroundSample, LosResult, PathOptions, PathResult, RaycastHit, TacticalWorld,
+  UnitVolume } from './world.ts';
 
 export const DEFAULT_UNIT_RADIUS = 0.4;
 export const DEFAULT_UNIT_HEIGHT = 1.8;
@@ -72,7 +51,12 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     }
   }
 
-  function sampleGround(x: number, z: number, yHint?: number, ignorePropId?: string): GroundSample | undefined {
+  function sampleGround(
+    x: number,
+    z: number,
+    yHint?: number,
+    ignorePropId?: string,
+  ): GroundSample | undefined {
     const maxY = yHint !== undefined ? yHint + STEP_HEIGHT : map.bounds.max.y + 10;
     let best: GroundSample | undefined;
 
@@ -274,10 +258,10 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     ignoreUnitId?: UnitId,
   ): boolean {
     if (
-      pos.x - radius < map.bounds.min.x ||
-      pos.x + radius > map.bounds.max.x ||
-      pos.z - radius < map.bounds.min.z ||
-      pos.z + radius > map.bounds.max.z
+      pos.x - radius < map.bounds.min.x
+      || pos.x + radius > map.bounds.max.x
+      || pos.z - radius < map.bounds.min.z
+      || pos.z + radius > map.bounds.max.z
     ) {
       return false;
     }
@@ -291,10 +275,10 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     for (const col of activeColliders(TacticalLayer.MOVE)) {
       if (col.aabb.maxY < minY || col.aabb.minY > maxY) continue;
       if (
-        col.aabb.maxX < pos.x - radius ||
-        col.aabb.minX > pos.x + radius ||
-        col.aabb.maxZ < pos.z - radius ||
-        col.aabb.minZ > pos.z + radius
+        col.aabb.maxX < pos.x - radius
+        || col.aabb.minX > pos.x + radius
+        || col.aabb.maxZ < pos.z - radius
+        || col.aabb.minZ > pos.z + radius
       ) {
         continue;
       }
@@ -326,7 +310,7 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
   }
 
   function zonesAt(point: Vec3): ZoneDef[] {
-    return map.zones.filter((z) => pointInZone(point, z.shape));
+    return map.zones.filter(z => pointInZone(point, z.shape));
   }
 
   function setPropActive(propId: string, active: boolean): void {
@@ -353,7 +337,7 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
   function getDynamicState(): MapDynamicState {
     return {
       disabledProps: [...disabledProps],
-      dynamicProps: [...dynamicProps.values()].map((p) => ({ ...p })),
+      dynamicProps: [...dynamicProps.values()].map(p => ({ ...p })),
     };
   }
 
@@ -371,4 +355,3 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     getDynamicState,
   };
 }
-

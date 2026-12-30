@@ -69,12 +69,12 @@ export interface MissionState {
 export type PlannedAction =
   | { unitId: UnitId; kind: 'move'; to: Vec3; pace?: MovePace }
   | {
-      unitId: UnitId;
-      kind: 'ability';
-      abilityId: string;
-      target?: Vec3;
-      targetUnitId?: UnitId;
-    };
+    unitId: UnitId;
+    kind: 'ability';
+    abilityId: string;
+    target?: Vec3;
+    targetUnitId?: UnitId;
+  };
 
 export interface SafehouseJob {
   id: string;

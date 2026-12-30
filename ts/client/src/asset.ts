@@ -19,10 +19,10 @@ export function initManifest(url?: string): Promise<FootpadManifest | undefined>
   const primary = url ?? preloadHref ?? '/assets/manifest.json';
 
   manifestPromise = fetchManifest(primary)
-    .then((m) =>
-      m ?? (primary !== '/assets/js/manifest.json' ? fetchManifest('/assets/js/manifest.json') : undefined),
+    .then(m =>
+      m ?? (primary !== '/assets/js/manifest.json' ? fetchManifest('/assets/js/manifest.json') : undefined)
     )
-    .then((m) => {
+    .then(m => {
       cachedManifest = m;
       return m;
     });
@@ -55,5 +55,7 @@ export function jsUrl(name: string): string {
 function asHashed(path: string, hash: string): string {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const extPos = name.lastIndexOf('.');
-  return `hashed/${extPos === -1 ? `${name}.${hash}` : `${name.slice(0, extPos)}.${hash}${name.slice(extPos)}`}`;
+  return `hashed/${
+    extPos === -1 ? `${name}.${hash}` : `${name.slice(0, extPos)}.${hash}${name.slice(extPos)}`
+  }`;
 }

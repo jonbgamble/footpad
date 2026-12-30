@@ -1,4 +1,4 @@
-import { parseMapDef, parsePropCatalog, type MapDef, type PropCatalog } from 'lib/map';
+import { type MapDef, parseMapDef, parsePropCatalog, type PropCatalog } from 'lib/map';
 import { assetUrl } from './asset';
 
 export const DEFAULT_SANDBOX_MAP = 'clearing';

@@ -1,12 +1,12 @@
 import fg from 'fast-glob';
 import mm from 'micromatch';
 import fs from 'node:fs';
-import { join, relative, basename } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import pc from 'picocolors';
 
-import { randomToken, definedUnique } from './algo.ts';
-import { type Context, type Package, env, errorMark } from './env.ts';
-import { glob, isFolder, subfolders, isClose } from './parse.ts';
+import { definedUnique, randomToken } from './algo.ts';
+import { type Context, env, errorMark, type Package } from './env.ts';
+import { glob, isClose, isFolder, subfolders } from './parse.ts';
 
 const fsWatches = new Map<AbsPath, FSWatch>();
 const tasks = new Map<TaskKey, Task>();
@@ -170,7 +170,7 @@ async function watchGlob({ cwd, path: globPath }: CwdPath, key: TaskKey): Promis
     await subfolders(cwd, 1).then(folders =>
       Promise.all(
         folders.filter(f => mm.isMatch(basename(f), head)).map(f => watchGlob({ cwd: f, path }, key)),
-      ),
+      )
     );
   } else if (path) {
     return watchGlob({ cwd: join(cwd, head), path }, key);
@@ -200,8 +200,9 @@ async function onFsEvent(fsw: FSWatch, event: string, filename: string | null) {
           continue;
         }
         addFsWatch(fullpath, watch.key);
-        if (!(await glob(fullglobs, { cwd: undefined, absolute: true })).some(x => x.includes(fullpath)))
+        if (!(await glob(fullglobs, { cwd: undefined, absolute: true })).some(x => x.includes(fullpath))) {
           continue;
+        }
       }
     }
     if (event === 'rename') watch.debounce.rename = true;

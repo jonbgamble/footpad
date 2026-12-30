@@ -4,7 +4,8 @@
  *
  * Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
  */
-import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState, type UnitState } from 'lib/gameJunk';
+import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState,
+  type UnitState } from 'lib/gameJunk';
 import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
 import { unitToVolume } from 'lib/tacticalWorld';
@@ -15,7 +16,7 @@ export const DEFAULT_SANDBOX_MAP_ID = 'clearing';
 export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[] {
   let baseX = 0;
   let baseZ = 0;
-  const deploy = map?.zones.find((z) => z.kind === 'deploy');
+  const deploy = map?.zones.find(z => z.kind === 'deploy');
   if (deploy?.shape.kind === 'box') {
     baseX = (deploy.shape.min.x + deploy.shape.max.x) * 0.5;
     baseZ = (deploy.shape.min.z + deploy.shape.max.z) * 0.5 + 1;
@@ -108,11 +109,11 @@ export function createDevSandboxConfig(
   loadBundle: (mapId: string) => Promise<{ map: MapDef; catalog: PropCatalog }>,
 ): ShardConfig {
   const cache = new Map<string, Promise<{ map: MapDef; catalog: PropCatalog }>>();
-  const resolveMap: MapResolver = (jobId) => {
+  const resolveMap: MapResolver = jobId => {
     const mapId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_MAP_ID;
     let pending = cache.get(mapId);
     if (!pending) {
-      pending = loadBundle(mapId).catch((err) => {
+      pending = loadBundle(mapId).catch(err => {
         cache.delete(mapId);
         throw err;
       });
