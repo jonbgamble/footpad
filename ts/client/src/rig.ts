@@ -48,7 +48,7 @@ export class RigLibrary {
             preprocessUrlAsync: async (rawUrl, rootUrl) => {
               if (rootUrl && rawUrl.startsWith(rootUrl)) {
                 const rel = rawUrl.slice(rootUrl.length);
-                if (rel.startsWith('textures/')) return assetUrl(rel);
+                if (rel.startsWith('tex/')) return assetUrl(rel);
               }
               return rawUrl;
             },

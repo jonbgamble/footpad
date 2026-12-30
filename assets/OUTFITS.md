@@ -1,6 +1,6 @@
 # Outfit Authoring & Deployment Guide
 
-Workflow for creating and deploying distinct outfits onto humanoid base models. See `MODELS.md` for base model/rig conventions and `bin/README.md` for asset CLI flags.
+Workflow for creating and deploying distinct outfits onto humanoid base models. See [README.md](README.md) for asset layout and naming conventions, [MODELS.md](MODELS.md) for base model/rig conventions, and [bin/README.md](bin/README.md) for asset CLI flags.
 
 ---
 
@@ -8,7 +8,7 @@ Workflow for creating and deploying distinct outfits onto humanoid base models. 
 
 - **Uniform sets first, modular slots ready:** Ship outfits as complete per-archetype body+clothing `.glb` sets paired with rigid bone-socket gear (`helm`, `weapon`, `offhand`). `UnitAppearance` stays slot-based so independent skinned/layered slots (gloves, shoulders, cloaks) can be added later without breaking the protocol or existing outfits.
 - **Real geometry & UV textures only:** Never fake clothing by assigning materials to body polygons—decimation turns face boundaries into jagged hems. Use real 3D clothing geometry and/or UV-mapped `.webp` textures.
-- **Derive rigging, never hand-roll it:** Transfer weights directly from our Mixamo-rigged base mannequins in `assets/meshes/`, or run unrigged external meshes through Mixamo's auto-rigger (see `MODELS.md`).
+- **Derive rigging, never hand-roll it:** Transfer weights directly from our Mixamo-rigged base mannequins in `assets/mesh/`, or run unrigged external meshes through Mixamo's auto-rigger (see `MODELS.md`).
 
 ---
 
@@ -29,10 +29,10 @@ To support one or more independent dye colors per outfit without re-authoring me
 
 Two low-friction paths, both producing a T-pose mesh at ~6k–12k tris:
 
-- **Path A (Blender over canonical mannequin):** Start from the Mixamo-rigged base `.blend` in `assets/meshes/`. Model or kitbash clothing over the body, delete hidden body faces underneath opaque garments to prevent clipping, assign semantic material slots, and unwrap UVs cleanly.
+- **Path A (Blender over canonical mannequin):** Start from the Mixamo-rigged base `.blend` in `assets/mesh/`. Model or kitbash clothing over the body, delete hidden body faces underneath opaque garments to prevent clipping, assign semantic material slots, and unwrap UVs cleanly.
 - **Path B (2D inspiration → AI image-to-3D):** Drop reference art into `assets/inbox/`, generate a T-pose `.glb` (Tripo3D / Meshy / Rodin / Hunyuan3D), decimate to ~6k–12k tris in Blender, and clean up material slots.
 
-Keep the editable source in `assets/meshes/` (or `assets/inbox/` while iterating).
+Keep the editable source in `assets/mesh/` (or `assets/inbox/` while iterating).
 
 ### Step 2 — Rig to the Canonical Mixamo Skeleton
 
@@ -41,7 +41,7 @@ Keep the editable source in `assets/meshes/` (or `assets/inbox/` while iterating
 
 ### Step 3 — Normalize & Split Into `www/`
 
-Run `assets/bin/convert-asset.mjs` to normalize to 1:1 meters, extract textures to `www/textures/*.webp`, strip baked image nodes while preserving named material slots, and write `www/meshes/<outfit>.glb`.
+Run `assets/bin/convert-asset.mjs` following `assets/README.md` (`<kind>.<descriptor>.<splits>.<ext>`, general → specific descriptors) to normalize to 1:1 meters, extract textures to `www/tex/unit.<outfit-slot>.tex.webp`, strip baked image nodes while preserving named material slots, and write `www/mesh/unit.<outfit>.mesh.glb`.
 
 ### Step 4 — Register & Verify in the Engine
 

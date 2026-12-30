@@ -1,19 +1,16 @@
-import { Engine } from '@babylonjs/core/Engines/engine';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import type { Engine } from '@babylonjs/core/Engines/engine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Scene } from '@babylonjs/core/scene';
+import type { Scene } from '@babylonjs/core/scene';
 import type { MapDef, PropCatalog } from 'lib/map';
 import type { PlaybackStep, UnitAppearance, UnitId, UnitState, Vec3 } from 'lib/protocol';
 import type { TacticalWorld } from 'lib/world';
-import { createBoardCamera } from './camera';
+import { createBoardScene } from './camera';
 import { createBoardMaterial, MapRenderer } from './mapRenderer';
 
 const CAPSULE_HEIGHT = 1.8;
@@ -78,18 +75,9 @@ export class Playback implements PlaybackHost {
     canvas: HTMLCanvasElement,
     private readonly createActor: UnitActorFactory = createCapsuleActor,
   ) {
-    this.engine = new Engine(canvas, true);
-    this.scene = new Scene(this.engine);
-    this.scene.clearColor = new Color4(0.09, 0.11, 0.14, 1);
-
-    createBoardCamera(this.scene, canvas);
-
-    const hemi = new HemisphericLight('hemi', new Vector3(0.2, 1, 0.1), this.scene);
-    hemi.intensity = 0.75;
-    hemi.groundColor = new Color3(0.22, 0.24, 0.28);
-
-    const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.5).normalize(), this.scene);
-    sun.intensity = 1.1;
+    const board = createBoardScene(canvas, { getBounds: () => this.world?.map.bounds ?? { min: { x: -20, z: -20 }, max: { x: 20, z: 20 } } });
+    this.engine = board.engine;
+    this.scene = board.scene;
 
     this.ground = CreateGround('ground', { width: BOARD_SIZE, height: BOARD_SIZE }, this.scene);
     this.ground.material = createBoardMaterial(this.scene, BOARD_SIZE, BOARD_SIZE);

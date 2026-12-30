@@ -27,10 +27,10 @@ def parse_args():
     p = argparse.ArgumentParser(prog="convert-asset.mjs")
     p.add_argument("input", help="Source asset (.fbx, .glb, .gltf, .obj, .blend)")
     p.add_argument("--inspect", action="store_true", help="Print asset summary")
-    p.add_argument("--mesh", "--character", dest="mesh", help="Export mesh to www/meshes/<name>.glb")
-    p.add_argument("--anim", help="Export rig-only animation to www/animations/<name>.glb")
+    p.add_argument("--mesh", "--character", dest="mesh", help="Export mesh to www/mesh/<name>.glb")
+    p.add_argument("--anim", help="Export rig-only animation to www/anim/<name>.glb")
     p.add_argument("--uv-template", dest="uv_template", help="Export bone-colored UV wireframe SVG")
-    p.add_argument("--no-textures", action="store_true", help="Skip extracting embedded textures to www/textures/")
+    p.add_argument("--no-textures", action="store_true", help="Skip extracting embedded textures to www/tex/")
     p.add_argument("--embed-textures", action="store_true", help="Keep textures embedded in exported mesh .glb")
     p.add_argument("--webp-quality", type=int, default=90, help="WebP quality 1-100 (default: 90)")
     args = p.parse_args(argv)
@@ -139,14 +139,14 @@ def print_inspection(filepath: Path):
 
 
 def sanitize_stem(name: str) -> str:
-    stem = Path(name.replace("\\", "/")).stem
-    return re.sub(r"[^a-zA-Z0-9._-]+", "_", stem).strip("_") or "texture"
+    stem = Path(name.replace("\\", "/")).stem.lower()
+    return re.sub(r"[^a-z0-9.-]+", "-", stem).strip(".-") or "tex"
 
 
-def extract_textures_webp(mesh_name: str, quality: int):
-    tex_dir = PUBLIC_DIR / "textures"
+def extract_textures_webp(source_path: Path, mesh_name: str, quality: int):
+    tex_dir = PUBLIC_DIR / "tex"
     tex_dir.mkdir(parents=True, exist_ok=True)
-    prefix = mesh_name.replace("/", "_")
+    base = sanitize_stem(mesh_name.removesuffix(".mesh")) or sanitize_stem(source_path.stem)
     scene = bpy.context.scene
     scene.render.image_settings.file_format = "WEBP"
     scene.render.image_settings.quality = quality
@@ -156,14 +156,18 @@ def extract_textures_webp(mesh_name: str, quality: int):
         if img.size[0] == 0 or img.size[1] == 0:
             continue
         raw_name = img.filepath if img.filepath else img.name
-        stem = sanitize_stem(raw_name)
-        if not stem.lower().startswith(prefix.lower()):
-            stem = f"{prefix}_{stem}" if stem != "texture" else f"{prefix}_tex{i}"
+        part = sanitize_stem(raw_name)
+        if part in ("texture", "tex", base):
+            stem = base if i == 0 else f"{base}-{i}"
+        elif part.startswith(f"{base}-"):
+            stem = part
+        else:
+            stem = f"{base}-{part}"
         while stem in seen:
-            stem = f"{stem}_{i}"
+            stem = f"{stem}-{i}"
         seen.add(stem)
 
-        out_path = tex_dir / f"{stem}.webp"
+        out_path = tex_dir / f"{stem}.tex.webp"
         img.save_render(str(out_path), scene=scene) if img.source == "GENERATED" else save_image_webp(img, out_path, quality)
         kb = out_path.stat().st_size / 1024
         print(f"wrote {out_path.relative_to(REPO_ROOT)} ({kb:.1f} KB)")
@@ -197,7 +201,7 @@ def strip_material_images():
 def export_mesh(filepath: Path, mesh_name: str, extract_tex: bool, embed_tex: bool, webp_quality: int):
     load_scene(filepath)
     if extract_tex:
-        extract_textures_webp(mesh_name, webp_quality)
+        extract_textures_webp(filepath, mesh_name, webp_quality)
 
     # Remove animations and reset armatures to rest pose.
     for obj in bpy.data.objects:
@@ -213,7 +217,7 @@ def export_mesh(filepath: Path, mesh_name: str, extract_tex: bool, embed_tex: bo
     if not embed_tex:
         strip_material_images()
 
-    out_path = PUBLIC_DIR / "meshes" / f"{mesh_name}.glb"
+    out_path = PUBLIC_DIR / "mesh" / f"{mesh_name}.glb"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     bpy.ops.export_scene.gltf(
@@ -251,7 +255,7 @@ def export_animation(filepath: Path, anim_name: str):
         if act != primary:
             bpy.data.actions.remove(act)
 
-    out_path = PUBLIC_DIR / "animations" / f"{anim_name}.glb"
+    out_path = PUBLIC_DIR / "anim" / f"{anim_name}.glb"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     bpy.ops.export_scene.gltf(

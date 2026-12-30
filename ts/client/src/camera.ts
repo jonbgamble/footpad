@@ -1,12 +1,45 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
+import { Scene } from '@babylonjs/core/scene';
 
 const PAN_SPEED_PER_RADIUS = 0.85;
 const ROTATE_SPEED_RAD = 1.6;
-const BOARD_LIMIT = 20;
+const DEFAULT_LIMIT = 20;
 
 const CONTROL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
+
+export interface BoardBounds2D {
+  min: { x: number; z: number };
+  max: { x: number; z: number };
+}
+
+export interface BoardCameraOptions {
+  getBounds?: () => BoardBounds2D;
+}
+
+export function createBoardScene(
+  canvas: HTMLCanvasElement,
+  options?: BoardCameraOptions,
+): { engine: Engine; scene: Scene; camera: ArcRotateCamera } {
+  const engine = new Engine(canvas, true);
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.09, 0.11, 0.14, 1);
+
+  const camera = createBoardCamera(scene, canvas, options);
+
+  const hemi = new HemisphericLight('hemi', new Vector3(0.2, 1, 0.1), scene);
+  hemi.intensity = 0.75;
+  hemi.groundColor = new Color3(0.22, 0.24, 0.28);
+
+  const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.5).normalize(), scene);
+  sun.intensity = 1.1;
+
+  return { engine, scene, camera };
+}
 
 /**
  * Tactical board camera:
@@ -15,7 +48,11 @@ const CONTROL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
  * - Mouse wheel: zoom
  * - Mouse vertical drag: elevation (beta)
  */
-export function createBoardCamera(scene: Scene, canvas: HTMLCanvasElement): ArcRotateCamera {
+export function createBoardCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  options?: BoardCameraOptions,
+): ArcRotateCamera {
   const camera = new ArcRotateCamera('cam', -Math.PI / 2, Math.PI / 3, 18, Vector3.Zero(), scene);
   camera.lowerRadiusLimit = 5;
   camera.upperRadiusLimit = 60;
@@ -43,6 +80,13 @@ export function createBoardCamera(scene: Scene, canvas: HTMLCanvasElement): ArcR
   window.addEventListener('blur', () => held.clear(), { signal: abort.signal });
 
   const obs = scene.onBeforeRenderObservable.add(() => {
+    const b = options?.getBounds?.();
+    const minX = b ? b.min.x : -DEFAULT_LIMIT;
+    const maxX = b ? b.max.x : DEFAULT_LIMIT;
+    const minZ = b ? b.min.z : -DEFAULT_LIMIT;
+    const maxZ = b ? b.max.z : DEFAULT_LIMIT;
+    camera.upperRadiusLimit = Math.max(60, Math.max(maxX - minX, maxZ - minZ) * 1.5);
+
     if (held.size === 0) return;
     const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.1);
 
@@ -62,8 +106,8 @@ export function createBoardCamera(scene: Scene, canvas: HTMLCanvasElement): ArcR
       // Forward on XZ plane is (-cos, -sin); right is (-sin, cos) in Babylon's left-handed space.
       const tx = camera.target.x + (-cos * nf - sin * ns) * step;
       const tz = camera.target.z + (-sin * nf + cos * ns) * step;
-      camera.target.x = Math.max(-BOARD_LIMIT, Math.min(BOARD_LIMIT, tx));
-      camera.target.z = Math.max(-BOARD_LIMIT, Math.min(BOARD_LIMIT, tz));
+      camera.target.x = Math.max(minX, Math.min(maxX, tx));
+      camera.target.z = Math.max(minZ, Math.min(maxZ, tz));
     }
   });
 
@@ -75,9 +119,9 @@ export function createBoardCamera(scene: Scene, canvas: HTMLCanvasElement): ArcR
   return camera;
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.tagName === 'TEXTAREA' || target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return true;
   if (target instanceof HTMLInputElement) {
     return !['checkbox', 'radio', 'button', 'range', 'color'].includes(target.type);
   }

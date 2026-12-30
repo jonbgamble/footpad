@@ -2,6 +2,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { VertexBuffer } from '@babylonjs/core/Meshes/buffer';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
@@ -19,6 +20,7 @@ export class MapRenderer {
   readonly root: TransformNode;
   readonly ground: Mesh;
   private readonly walkables = new Set<AbstractMesh>();
+  private readonly propNodes = new Map<string, TransformNode>();
   private readonly materials = new Map<string, StandardMaterial>();
 
   constructor(
@@ -39,19 +41,39 @@ export class MapRenderer {
       const node = new TransformNode(`prop-${prop.id}`, scene);
       node.parent = this.root;
       node.position.set(prop.pos.x, prop.pos.y, prop.pos.z);
-      node.rotation.y = prop.rotY ?? 0;
+      node.rotation.set(prop.rotX ?? 0, prop.rotY ?? 0, prop.rotZ ?? 0);
       if (prop.scale) node.scaling.set(prop.scale.x, prop.scale.y, prop.scale.z);
+      this.propNodes.set(prop.id, node);
 
       arch.colliders.forEach((part, idx) => {
         const mesh = buildColliderMesh(`prop-${prop.id}-${idx}`, part, scene);
         if (!mesh) return;
         mesh.parent = node;
         mesh.material = this.materialForPart(part);
-        const walkable = (part.layers & TacticalLayer.WALKABLE) !== 0;
-        mesh.isPickable = walkable;
-        if (walkable) this.walkables.add(mesh);
+        mesh.isPickable = true;
+        mesh.metadata = { propId: prop.id };
+        if ((part.layers & TacticalLayer.WALKABLE) !== 0) this.walkables.add(mesh);
       });
     }
+  }
+
+  getPropNode(propId: string): TransformNode | undefined {
+    return this.propNodes.get(propId);
+  }
+
+  updateTerrainHeights(terrain: Extract<TerrainDef, { kind: 'heightfield' }>): void {
+    const positions = this.ground.getVerticesData(VertexBuffer.PositionKind);
+    const indices = this.ground.getIndices();
+    if (!positions || !indices) return;
+    const count = terrain.cols * terrain.rows;
+    for (let i = 0; i < count; i++) {
+      positions[i * 3 + 1] = terrain.heights[i] ?? 0;
+    }
+    const normals = new Float32Array(positions.length);
+    VertexData.ComputeNormals(positions, indices, normals);
+    this.ground.updateVerticesData(VertexBuffer.PositionKind, positions);
+    this.ground.updateVerticesData(VertexBuffer.NormalKind, normals);
+    this.ground.refreshBoundingInfo();
   }
 
   isWalkable(mesh: AbstractMesh): boolean {
@@ -60,9 +82,8 @@ export class MapRenderer {
 
   dispose(): void {
     this.walkables.clear();
-    for (const mat of this.materials.values()) mat.dispose();
+    this.propNodes.clear();
     this.materials.clear();
-    this.ground.material?.dispose();
     this.root.dispose(false, true);
   }
 
@@ -96,7 +117,7 @@ export class MapRenderer {
   }
 }
 
-function buildColliderMesh(name: string, part: ColliderPart, scene: Scene): Mesh | undefined {
+export function buildColliderMesh(name: string, part: ColliderPart, scene: Scene): Mesh | undefined {
   const s = part.shape;
   if (s.kind === 'box') {
     const mesh = CreateBox(
@@ -167,7 +188,7 @@ function buildTerrainMesh(terrain: TerrainDef, scene: Scene): Mesh {
   vd.uvs = uvs;
 
   const mesh = new Mesh('ground', scene);
-  vd.applyToMesh(mesh);
+  vd.applyToMesh(mesh, true);
   mesh.material = createBoardMaterial(scene, (cols - 1) * cellSize, (rows - 1) * cellSize);
   return mesh;
 }

@@ -64,13 +64,13 @@ function jsEntry(manifest: ManifestData, key: string): { url: string; imports: s
   return { url: `/assets/js/${hash ? `${key}.${hash}` : key}.js`, imports };
 }
 
-async function renderIndex(): Promise<string | null> {
-  const indexPath = join(env.htmlOutDir, 'index.html');
+async function renderPage(htmlFile: string, cssAsset: string, entryKey: string): Promise<string | null> {
+  const indexPath = join(env.htmlOutDir, htmlFile);
   const [template, manifest] = await Promise.all([readFile(indexPath, 'utf8'), getManifest()]);
   if (!manifest) return null;
-  const styleUrl = hashedAssetUrl(manifest, 'css/index.css');
+  const styleUrl = hashedAssetUrl(manifest, cssAsset);
   const manifestJs = jsEntry(manifest, 'manifest').url;
-  const mainJs = jsEntry(manifest, 'client.main');
+  const mainJs = jsEntry(manifest, entryKey);
   const headTags = [
     `<link rel="stylesheet" href="${styleUrl}">`,
     `<script src="${manifestJs}"></script>`,
@@ -79,6 +79,13 @@ async function renderIndex(): Promise<string | null> {
   ].join('\n  ');
   return template.replace('<!-- FOOTPAD_ASSETS -->', headTags);
 }
+
+const ROUTES: Record<string, { html: string; css: string; entry: string }> = {
+  '/': { html: 'index.html', css: 'css/index.css', entry: 'client.main' },
+  '/index.html': { html: 'index.html', css: 'css/index.css', entry: 'client.main' },
+  '/editor': { html: 'editor.html', css: 'css/editor.css', entry: 'editor.main' },
+  '/editor.html': { html: 'editor.html', css: 'css/editor.css', entry: 'editor.main' },
+};
 
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -94,9 +101,10 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
-  if (pathname === '/' || pathname === '/index.html') {
+  const route = ROUTES[pathname];
+  if (route) {
     try {
-      const html = await renderIndex();
+      const html = await renderPage(route.html, route.css, route.entry);
       if (!html) {
         res
           .writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })

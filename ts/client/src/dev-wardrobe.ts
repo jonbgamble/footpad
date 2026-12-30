@@ -12,9 +12,9 @@ import type { Player } from './player';
 import type { UnitAppearance, UnitId } from 'lib/protocol';
 
 const SHARED_CLIPS = {
-  walk: 'animations/walk.glb',
-  idle: 'animations/idle.glb',
-  nervousIdle: 'animations/nervous-female-idle.glb',
+  walk: 'anim/unit.humanoid-walk.anim.glb',
+  idle: 'anim/unit.humanoid-idle.anim.glb',
+  nervousIdle: 'anim/unit.humanoid-idle-nervous.anim.glb',
 };
 
 export const DEV_CATALOG: AppearanceCatalog = {
@@ -40,8 +40,8 @@ export const DEV_CATALOG: AppearanceCatalog = {
     base: {
       label: 'Base Body',
       byArchetype: {
-        'human-f': { mesh: 'meshes/human-f.glb' },
-        'human-m': { mesh: 'meshes/human-m.glb' },
+        'human-f': { mesh: 'mesh/unit.human-female.mesh.glb' },
+        'human-m': { mesh: 'mesh/unit.human-male.mesh.glb' },
       },
     },
   },

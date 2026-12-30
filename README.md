@@ -45,7 +45,7 @@ The group will choose actions collaboratively using a form of the single player 
 
 - Babylon.js for clientside rendering and animation, no other frameworks yet
 - Use webaudio for now. I think convolver node and 3d panner can get us there
-- No other npmjs dependencies without solid justification
+- No r npmjs dependencies without solid justification
 - Spaghetti is not tolerated because avoiding a shit codebase is important. Always be cognizant of what has already been implemented. Abstract and adapt. Using AI is fine, slop is not. And slop layered on slop will eventually destroy the potential for human contributions.
 - Speaking of AI, I hope to lean on it for the 3d asset pipeline until artists can be found. I'm acquainted with the technical concepts in code, but modeling is not one of my few core skills.
 

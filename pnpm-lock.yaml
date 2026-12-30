@@ -27,6 +27,18 @@ importers:
         specifier: workspace:*
         version: link:../server
 
+  ts/editor:
+    dependencies:
+      '@babylonjs/core':
+        specifier: ^9.40.0
+        version: 9.40.0
+      client:
+        specifier: workspace:*
+        version: link:../client
+      lib:
+        specifier: workspace:*
+        version: link:../lib
+
   ts/lib: {}
 
   ts/server:

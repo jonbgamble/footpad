@@ -21,7 +21,8 @@ import {
 } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
-export type MapResolver = (jobId?: string) => { map: MapDef; catalog: PropCatalog } | undefined;
+export type ResolvedMap = { map: MapDef; catalog: PropCatalog };
+export type MapResolver = (jobId?: string) => ResolvedMap | undefined | Promise<ResolvedMap | undefined>;
 
 export interface ShardPeer {
   readonly playerId: PlayerId;
@@ -69,7 +70,12 @@ export class ShardServer {
   receive(playerId: PlayerId, msg: ClientMessage): void {
     switch (msg.type) {
       case 'mission.start':
-        this.handleMissionStart(playerId, msg.jobId);
+        this.handleMissionStart(playerId, msg.jobId).catch((err) => {
+          this.send(playerId, {
+            type: 'error',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        });
         break;
       case 'mission.updatePlan':
         this.handleMissionUpdatePlan(playerId, msg.missionId, msg.plan);
@@ -99,9 +105,10 @@ export class ShardServer {
 
   // --- Responsibility 1: Mission state & outcomes ---
 
-  protected handleMissionStart(playerId: PlayerId, jobId?: string): void {
+  protected async handleMissionStart(playerId: PlayerId, jobId?: string): Promise<void> {
     const id = `m${this.nextId++}`;
-    const resolved = this.resolveMap?.(jobId);
+    const resolved = await this.resolveMap?.(jobId);
+    if (!this.peers.has(playerId)) return;
     const world = resolved ? createTacticalWorld(resolved.map, resolved.catalog) : undefined;
     const units = this.createStarterSquad(playerId);
     if (world) {
@@ -317,7 +324,12 @@ export class ShardServer {
       case 'getState':
         break;
       case 'acceptJob':
-        this.handleMissionStart(playerId, command.jobId);
+        this.handleMissionStart(playerId, command.jobId).catch((err) => {
+          this.send(playerId, {
+            type: 'error',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        });
         return;
       case 'craft':
       case 'recruit':

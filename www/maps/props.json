@@ -1,0 +1,77 @@
+{
+  "tree-oak": {
+    "id": "tree-oak",
+    "colliders": [
+      {
+        "shape": { "kind": "cylinder", "base": { "x": 0, "y": 0, "z": 0 }, "radius": 0.45, "height": 3.2 },
+        "layers": ["move", "los", "projectile", "coverHigh"],
+        "surface": "wood"
+      },
+      {
+        "shape": { "kind": "cylinder", "base": { "x": 0, "y": 2.5, "z": 0 }, "radius": 2.1, "height": 2.3 },
+        "layers": ["los"],
+        "surface": "grass"
+      }
+    ]
+  },
+  "bush": {
+    "id": "bush",
+    "colliders": [
+      {
+        "shape": { "kind": "cylinder", "base": { "x": 0, "y": 0, "z": 0 }, "radius": 1.15, "height": 1.5 },
+        "layers": ["los"],
+        "surface": "grass"
+      }
+    ]
+  },
+  "stone-wall": {
+    "id": "stone-wall",
+    "colliders": [
+      {
+        "shape": { "kind": "box", "center": { "x": 0, "y": 1.2, "z": 0 }, "halfExtents": { "x": 3.0, "y": 1.2, "z": 0.3 } },
+        "layers": ["move", "los", "projectile", "coverHigh"],
+        "surface": "stone"
+      }
+    ]
+  },
+  "low-crate": {
+    "id": "low-crate",
+    "colliders": [
+      {
+        "shape": { "kind": "box", "center": { "x": 0, "y": 0.45, "z": 0 }, "halfExtents": { "x": 0.7, "y": 0.45, "z": 0.7 } },
+        "layers": ["move", "projectile", "coverLow", "walkable"],
+        "surface": "wood"
+      }
+    ]
+  },
+  "plank-bridge": {
+    "id": "plank-bridge",
+    "colliders": [
+      {
+        "shape": { "kind": "box", "center": { "x": 0, "y": 2.35, "z": 0 }, "halfExtents": { "x": 3.2, "y": 0.12, "z": 0.85 } },
+        "layers": ["walkable", "los", "projectile"],
+        "surface": "wood"
+      },
+      {
+        "shape": { "kind": "cylinder", "base": { "x": -2.9, "y": 0, "z": 0 }, "radius": 0.16, "height": 2.25 },
+        "layers": ["move", "los", "projectile"],
+        "surface": "wood"
+      },
+      {
+        "shape": { "kind": "cylinder", "base": { "x": 2.9, "y": 0, "z": 0 }, "radius": 0.16, "height": 2.25 },
+        "layers": ["move", "los", "projectile"],
+        "surface": "wood"
+      }
+    ]
+  },
+  "iron-gate": {
+    "id": "iron-gate",
+    "colliders": [
+      {
+        "shape": { "kind": "box", "center": { "x": 0, "y": 1.25, "z": 0 }, "halfExtents": { "x": 1.5, "y": 1.25, "z": 0.12 } },
+        "layers": ["move", "projectile"],
+        "surface": "stone"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "editor",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "lib": "workspace:*",
+    "client": "workspace:*",
+    "@babylonjs/core": "^9.40.0"
+  },
+  "build": {
+    "bundle": [
+      "src/editor.main.ts"
+    ]
+  },
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": {
+        "source": "./src/*.ts",
+        "default": "./dist/*.js"
+      }
+    }
+  }
+}

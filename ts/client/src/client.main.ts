@@ -1,8 +1,8 @@
-import { DEV_PROP_CATALOG, DEV_TEST_MAP } from 'lib/dev-map'; // THROW-AWAY DEV MAP
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import { jsUrl } from './asset';
 import { createDevWardrobe } from './dev-wardrobe';
 import { mountDevWorldDebug } from './dev-worldDebug'; // THROW-AWAY DEV HARNESS
+import { DEFAULT_SANDBOX_MAP, loadMapBundle } from './mapLoader';
 import { Planner } from './planner';
 import { Playback } from './playback';
 import { createWorkerShardLink, Player } from './player';
@@ -18,14 +18,12 @@ const btnCommit = document.getElementById('btn-commit') as HTMLButtonElement;
 const btnClear = document.getElementById('btn-clear') as HTMLButtonElement;
 
 const devWardrobe = createDevWardrobe();
-const world = createTacticalWorld(DEV_TEST_MAP, DEV_PROP_CATALOG);
 const playback = new Playback(canvas, devWardrobe.actorFactory);
-playback.loadMap(DEV_TEST_MAP, DEV_PROP_CATALOG, world);
 const link = createWorkerShardLink(jsUrl('client.shard.worker'));
 const player = new Player(link, playback);
-const planner = new Planner(player, playback, world);
+const planner = new Planner(player, playback);
 const unmountWardrobe = devWardrobe.mount(hudEl, player, planner, playback);
-const unmountWorldDebug = mountDevWorldDebug(hudEl, player, planner, playback, world, DEV_PROP_CATALOG);
+let unmountWorldDebug: (() => void) | undefined;
 
 const renderHud = () => {
   const mission = player.snapshot.mission;
@@ -55,14 +53,25 @@ const renderHud = () => {
 player.subscribe(renderHud);
 planner.subscribe(renderHud);
 
-btnReset.addEventListener('click', () => player.startMission());
+btnReset.addEventListener('click', () => player.startMission(DEFAULT_SANDBOX_MAP));
 btnCommit.addEventListener('click', () => player.commitPlan());
 btnClear.addEventListener('click', () => player.clearPlan());
 
-player.startMission();
+loadMapBundle(DEFAULT_SANDBOX_MAP)
+  .then(({ map, catalog }) => {
+    const world = createTacticalWorld(map, catalog);
+    playback.loadMap(map, catalog, world);
+    planner.setWorld(world);
+    unmountWorldDebug = mountDevWorldDebug(hudEl, player, planner, playback, world, catalog);
+    player.startMission(DEFAULT_SANDBOX_MAP);
+  })
+  .catch((err) => {
+    phaseEl.textContent = 'load error';
+    console.error('Failed to load sandbox map:', err);
+  });
 
 window.addEventListener('beforeunload', () => {
-  unmountWorldDebug();
+  unmountWorldDebug?.();
   unmountWardrobe();
   planner.dispose();
   player.dispose();

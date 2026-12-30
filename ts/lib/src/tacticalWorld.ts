@@ -41,14 +41,16 @@ interface Aabb {
   maxZ: number;
 }
 
+// Row-major 3x3 rotation matrix R = Ry(rotY) * Rx(rotX) * Rz(rotZ).
+type Mat3 = readonly [number, number, number, number, number, number, number, number, number];
+
 type CompiledShape =
   | {
       kind: 'box';
       center: Vec3;
       halfExtents: Vec3;
       pos: Vec3;
-      cos: number;
-      sin: number;
+      mat: Mat3;
       scale: Vec3;
     }
   | {
@@ -56,6 +58,12 @@ type CompiledShape =
       base: Vec3;
       radius: number;
       height: number;
+      pos?: Vec3;
+      mat?: Mat3;
+      localBase?: Vec3;
+      localRadius?: number;
+      localHeight?: number;
+      scale?: Vec3;
     }
   | {
       kind: 'mesh';
@@ -464,20 +472,19 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
 function compileProp(prop: PropInstance, catalog: PropCatalog): CompiledCollider[] {
   const arch = catalog[prop.archetype];
   if (!arch) return [];
-  const rotY = prop.rotY ?? 0;
-  const cos = Math.cos(rotY);
-  const sin = Math.sin(rotY);
+  const mat = rotationMatrix(prop.rotX ?? 0, prop.rotY ?? 0, prop.rotZ ?? 0);
   const scale = prop.scale ?? { x: 1, y: 1, z: 1 };
-  return arch.colliders.map((part) => compilePart(prop.id, part, prop.pos, cos, sin, scale));
+  const tilted = Boolean(prop.rotX || prop.rotZ);
+  return arch.colliders.map((part) => compilePart(prop.id, part, prop.pos, mat, scale, tilted));
 }
 
 function compilePart(
   propId: string,
   part: ColliderPart,
   pos: Vec3,
-  cos: number,
-  sin: number,
+  mat: Mat3,
   scale: Vec3,
+  tilted: boolean,
 ): CompiledCollider {
   const surface = part.surface ?? 'stone';
   const s = part.shape;
@@ -486,42 +493,77 @@ function compilePart(
     const hx = Math.abs(s.halfExtents.x * scale.x);
     const hy = Math.abs(s.halfExtents.y * scale.y);
     const hz = Math.abs(s.halfExtents.z * scale.z);
-    const wc = transformPoint(s.center, pos, cos, sin, scale);
-    const ex = hx * Math.abs(cos) + hz * Math.abs(sin);
-    const ez = hx * Math.abs(sin) + hz * Math.abs(cos);
+    const wc = transformPoint(s.center, pos, mat, scale);
+    const ex = hx * Math.abs(mat[0]) + hy * Math.abs(mat[1]) + hz * Math.abs(mat[2]);
+    const ey = hx * Math.abs(mat[3]) + hy * Math.abs(mat[4]) + hz * Math.abs(mat[5]);
+    const ez = hx * Math.abs(mat[6]) + hy * Math.abs(mat[7]) + hz * Math.abs(mat[8]);
     return {
       propId,
       layers: part.layers,
       surface,
       aabb: {
         minX: wc.x - ex,
-        minY: wc.y - hy,
+        minY: wc.y - ey,
         minZ: wc.z - ez,
         maxX: wc.x + ex,
-        maxY: wc.y + hy,
+        maxY: wc.y + ey,
         maxZ: wc.z + ez,
       },
-      shape: { kind: 'box', center: s.center, halfExtents: s.halfExtents, pos, cos, sin, scale },
+      shape: { kind: 'box', center: s.center, halfExtents: s.halfExtents, pos, mat, scale },
     };
   }
 
   if (s.kind === 'cylinder') {
-    const wb = transformPoint(s.base, pos, cos, sin, scale);
+    const wb = transformPoint(s.base, pos, mat, scale);
     const radius = s.radius * Math.max(Math.abs(scale.x), Math.abs(scale.z));
     const height = s.height * Math.abs(scale.y);
+    if (!tilted) {
+      return {
+        propId,
+        layers: part.layers,
+        surface,
+        aabb: {
+          minX: wb.x - radius,
+          minY: wb.y,
+          minZ: wb.z - radius,
+          maxX: wb.x + radius,
+          maxY: wb.y + height,
+          maxZ: wb.z + radius,
+        },
+        shape: { kind: 'cylinder', base: wb, radius, height },
+      };
+    }
+    const top = transformPoint({ x: s.base.x, y: s.base.y + s.height, z: s.base.z }, pos, mat, scale);
+    const ux = mat[1];
+    const uy = mat[4];
+    const uz = mat[7];
+    const rx = radius * Math.sqrt(Math.max(0, 1 - ux * ux));
+    const ry = radius * Math.sqrt(Math.max(0, 1 - uy * uy));
+    const rz = radius * Math.sqrt(Math.max(0, 1 - uz * uz));
     return {
       propId,
       layers: part.layers,
       surface,
       aabb: {
-        minX: wb.x - radius,
-        minY: wb.y,
-        minZ: wb.z - radius,
-        maxX: wb.x + radius,
-        maxY: wb.y + height,
-        maxZ: wb.z + radius,
+        minX: Math.min(wb.x, top.x) - rx,
+        minY: Math.min(wb.y, top.y) - ry,
+        minZ: Math.min(wb.z, top.z) - rz,
+        maxX: Math.max(wb.x, top.x) + rx,
+        maxY: Math.max(wb.y, top.y) + ry,
+        maxZ: Math.max(wb.z, top.z) + rz,
       },
-      shape: { kind: 'cylinder', base: wb, radius, height },
+      shape: {
+        kind: 'cylinder',
+        base: wb,
+        radius,
+        height,
+        pos,
+        mat,
+        localBase: s.base,
+        localRadius: s.radius,
+        localHeight: s.height,
+        scale,
+      },
     };
   }
 
@@ -536,8 +578,7 @@ function compilePart(
     const p = transformPoint(
       { x: s.positions[i]!, y: s.positions[i + 1]!, z: s.positions[i + 2]! },
       pos,
-      cos,
-      sin,
+      mat,
       scale,
     );
     positions[i] = p.x;
@@ -559,20 +600,51 @@ function compilePart(
   };
 }
 
-function transformPoint(local: Vec3, pos: Vec3, cos: number, sin: number, scale: Vec3): Vec3 {
-  const sx = local.x * scale.x;
-  const sy = local.y * scale.y;
-  const sz = local.z * scale.z;
+function rotationMatrix(rx: number, ry: number, rz: number): Mat3 {
+  const cx = Math.cos(rx),
+    sx = Math.sin(rx);
+  const cy = Math.cos(ry),
+    sy = Math.sin(ry);
+  const cz = Math.cos(rz),
+    sz = Math.sin(rz);
+  // R = Ry * Rx * Rz (matches Babylon TransformNode.rotation)
+  return [
+    cy * cz + sy * sx * sz,
+    -cy * sz + sy * sx * cz,
+    sy * cx,
+    cx * sz,
+    cx * cz,
+    -sx,
+    -sy * cz + cy * sx * sz,
+    sy * sz + cy * sx * cz,
+    cy * cx,
+  ];
+}
+
+function rotateVec(v: Vec3, m: Mat3): Vec3 {
   return {
-    x: pos.x + sx * cos + sz * sin,
-    y: pos.y + sy,
-    z: pos.z - sx * sin + sz * cos,
+    x: m[0] * v.x + m[1] * v.y + m[2] * v.z,
+    y: m[3] * v.x + m[4] * v.y + m[5] * v.z,
+    z: m[6] * v.x + m[7] * v.y + m[8] * v.z,
   };
+}
+
+function invRotateVec(v: Vec3, m: Mat3): Vec3 {
+  return {
+    x: m[0] * v.x + m[3] * v.y + m[6] * v.z,
+    y: m[1] * v.x + m[4] * v.y + m[7] * v.z,
+    z: m[2] * v.x + m[5] * v.y + m[8] * v.z,
+  };
+}
+
+function transformPoint(local: Vec3, pos: Vec3, mat: Mat3, scale: Vec3): Vec3 {
+  const r = rotateVec({ x: local.x * scale.x, y: local.y * scale.y, z: local.z * scale.z }, mat);
+  return { x: pos.x + r.x, y: pos.y + r.y, z: pos.z + r.z };
 }
 
 // --- Terrain Queries ---
 
-function sampleTerrain(terrain: TerrainDef, x: number, z: number): GroundSample | undefined {
+export function sampleTerrain(terrain: TerrainDef, x: number, z: number): GroundSample | undefined {
   if (terrain.kind === 'flat') {
     const hw = terrain.width / 2;
     const hd = terrain.depth / 2;
@@ -717,26 +789,20 @@ function raycastCollider(origin: Vec3, dir: Vec3, maxDist: number, col: Compiled
   let res: { distance: number; point: Vec3; normal: Vec3 } | undefined;
 
   if (s.kind === 'box') {
-    const dx = origin.x - s.pos.x;
-    const dy = origin.y - s.pos.y;
-    const dz = origin.z - s.pos.z;
+    const r = invRotateVec({ x: origin.x - s.pos.x, y: origin.y - s.pos.y, z: origin.z - s.pos.z }, s.mat);
+    const ld0 = invRotateVec(dir, s.mat);
     const lo: Vec3 = {
-      x: (dx * s.cos - dz * s.sin) / s.scale.x - s.center.x,
-      y: dy / s.scale.y - s.center.y,
-      z: (dx * s.sin + dz * s.cos) / s.scale.z - s.center.z,
+      x: r.x / s.scale.x - s.center.x,
+      y: r.y / s.scale.y - s.center.y,
+      z: r.z / s.scale.z - s.center.z,
     };
-    const ld: Vec3 = {
-      x: (dir.x * s.cos - dir.z * s.sin) / s.scale.x,
-      y: dir.y / s.scale.y,
-      z: (dir.x * s.sin + dir.z * s.cos) / s.scale.z,
-    };
+    const ld: Vec3 = { x: ld0.x / s.scale.x, y: ld0.y / s.scale.y, z: ld0.z / s.scale.z };
     const hit = raycastLocalBox(lo, ld, maxDist, s.halfExtents);
     if (hit) {
-      const wn: Vec3 = {
-        x: (hit.normal.x * s.cos + hit.normal.z * s.sin) / s.scale.x,
-        y: hit.normal.y / s.scale.y,
-        z: (-hit.normal.x * s.sin + hit.normal.z * s.cos) / s.scale.z,
-      };
+      const wn = rotateVec(
+        { x: hit.normal.x / s.scale.x, y: hit.normal.y / s.scale.y, z: hit.normal.z / s.scale.z },
+        s.mat,
+      );
       const nl = Math.hypot(wn.x, wn.y, wn.z) || 1;
       res = {
         distance: hit.distance,
@@ -749,7 +815,31 @@ function raycastCollider(origin: Vec3, dir: Vec3, maxDist: number, col: Compiled
       };
     }
   } else if (s.kind === 'cylinder') {
-    res = raycastCylinder(origin, dir, maxDist, s.base, s.radius, s.height);
+    if (s.mat && s.pos && s.localBase && s.localRadius !== undefined && s.localHeight !== undefined && s.scale) {
+      const r = invRotateVec({ x: origin.x - s.pos.x, y: origin.y - s.pos.y, z: origin.z - s.pos.z }, s.mat);
+      const ld0 = invRotateVec(dir, s.mat);
+      const lo: Vec3 = { x: r.x / s.scale.x, y: r.y / s.scale.y, z: r.z / s.scale.z };
+      const ld: Vec3 = { x: ld0.x / s.scale.x, y: ld0.y / s.scale.y, z: ld0.z / s.scale.z };
+      const hit = raycastCylinder(lo, ld, maxDist, s.localBase, s.localRadius, s.localHeight);
+      if (hit) {
+        const wn = rotateVec(
+          { x: hit.normal.x / s.scale.x, y: hit.normal.y / s.scale.y, z: hit.normal.z / s.scale.z },
+          s.mat,
+        );
+        const nl = Math.hypot(wn.x, wn.y, wn.z) || 1;
+        res = {
+          distance: hit.distance,
+          point: {
+            x: origin.x + dir.x * hit.distance,
+            y: origin.y + dir.y * hit.distance,
+            z: origin.z + dir.z * hit.distance,
+          },
+          normal: { x: wn.x / nl, y: wn.y / nl, z: wn.z / nl },
+        };
+      }
+    } else {
+      res = raycastCylinder(origin, dir, maxDist, s.base, s.radius, s.height);
+    }
   } else {
     res = raycastMesh(origin, dir, maxDist, s.positions, s.indices);
   }
@@ -948,6 +1038,8 @@ function cylinderIntersectsCollider(
   radius: number,
   col: CompiledCollider,
 ): boolean {
+  // Deferred: assumes upright cylinders and un-tilted boxes (rotX/rotZ).
+  // raycastCollider already handles full 3-axis rotation for LOS/projectiles.
   const s = col.shape;
   if (s.kind === 'cylinder') {
     if (s.base.y + s.height < minY || s.base.y > maxY) return false;
@@ -958,10 +1050,10 @@ function cylinderIntersectsCollider(
   }
 
   if (s.kind === 'box') {
-    const dx = cx - s.pos.x;
-    const dz = cz - s.pos.z;
-    const lx = dx * s.cos - dz * s.sin - s.center.x * s.scale.x;
-    const lz = dx * s.sin + dz * s.cos - s.center.z * s.scale.z;
+    const midY = (minY + maxY) * 0.5;
+    const l = invRotateVec({ x: cx - s.pos.x, y: midY - s.pos.y, z: cz - s.pos.z }, s.mat);
+    const lx = l.x - s.center.x * s.scale.x;
+    const lz = l.z - s.center.z * s.scale.z;
     const hx = Math.abs(s.halfExtents.x * s.scale.x);
     const hz = Math.abs(s.halfExtents.z * s.scale.z);
     const qx = Math.max(-hx, Math.min(lx, hx));

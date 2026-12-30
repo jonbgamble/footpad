@@ -39,6 +39,7 @@ export const env = new (class {
   readonly buildDir = join(this.tsDir, '.build');
   readonly lockFile = join(this.buildDir, 'instance.lock');
   readonly buildTempDir = join(this.buildDir, 'build');
+  readonly logFile = join(this.buildTempDir, 'dev.log');
   readonly typesDir = join(this.tsDir, '@types');
   readonly cssOutDir = join(this.outDir, 'css');
   readonly htmlOutDir = join(this.outDir, 'html');
@@ -55,6 +56,7 @@ export const env = new (class {
   logSep = ` ${pc.dim('⏵')} `;
   remoteLog: string | boolean = false;
   startTime?: number;
+  private logReady = false;
 
   packages: Map<string, Package> = new Map();
   workspaceDeps: Map<string, string[]> = new Map();
@@ -89,6 +91,11 @@ export const env = new (class {
     ];
     return definedUnique(depList(pkgName).map(name => this.packages.get(name)));
   }
+initLog(): void {
+    fs.mkdirSync(this.buildTempDir, { recursive: true });
+    fs.writeFileSync(this.logFile, '');
+    this.logReady = true;
+  }
 
   log(d: any, ctx = 'build'): void {
     const text: string =
@@ -101,8 +108,18 @@ export const env = new (class {
     const prefix = (
       (this.logTime ? `${pc.gray(prettyTime())} ` : '') + (ctx && this.logCtx ? colorForCtx(ctx)(ctx) : '')
     ).trim();
-    for (const line of trimLines(text)) {
-      console.log(maybeStripEscapes(`${prefix}${prefix ? this.logSep : ''}${line}`));
+    const lines = trimLines(text).map(line => `${prefix}${prefix ? this.logSep : ''}${line}`);
+    for (const line of lines) {
+      console.log(pc.isColorSupported ? line : stripEscapes(line));
+    }
+    if (this.logReady && lines.length) {
+      const plain = lines.map(stripEscapes).join('\n') + '\n';
+      try {
+        fs.appendFileSync(this.logFile, plain);
+      } catch {
+        fs.mkdirSync(this.buildTempDir, { recursive: true });
+        fs.appendFileSync(this.logFile, plain);
+      }
     }
   }
 
@@ -193,8 +210,8 @@ const timeFormatter = new Intl.DateTimeFormat('en-GB', {
   second: '2-digit',
 });
 
-function maybeStripEscapes(text: string) {
-  return pc.isColorSupported ? text : text.replace(/\x1b\[[0-9;]*m/, '');
+function stripEscapes(text: string) {
+  return text.replace(/\x1b\[[0-9;]*m/g, '');
 }
 
 function prettyTime() {

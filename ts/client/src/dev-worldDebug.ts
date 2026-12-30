@@ -101,7 +101,7 @@ export function mountDevWorldDebug(
       const node = new TransformNode(`dbg-prop-${prop.id}`, scene);
       node.parent = colliderRoot;
       node.position.set(prop.pos.x, prop.pos.y, prop.pos.z);
-      node.rotation.y = prop.rotY ?? 0;
+      node.rotation.set(prop.rotX ?? 0, prop.rotY ?? 0, prop.rotZ ?? 0);
       if (prop.scale) node.scaling.set(prop.scale.x, prop.scale.y, prop.scale.z);
 
       arch.colliders.forEach((part, idx) => {

@@ -2,9 +2,9 @@
 
 Offline source assets and conversion scripts under `assets/` that produce client-ready [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) (`.glb`) and `.webp` outputs under `www/`.
 
-## Layout & 3-Way Split
+## Layout, Naming & 3-Way Split
 
-Respect the mirrored layout between offline sources (`assets/`) and client-served outputs (`www/`): meshes, textures, and animation clips are kept separate so characters and gear sharing the canonical skeleton reuse one animation library and runtime code assigns/composites textures freely. Unsplit multi-part sources and reference images live in `assets/inbox/`.
+Follow [../README.md](../README.md) for folder layout (`mesh/`, `anim/`, `tex/`, `bundles/`, `maps/`, `inbox/`) and `<kind>.<descriptor>.<splits>.<ext>` naming with **general → specific** descriptors (for example `unit.human-female.mesh.glb` for specific character meshes, `unit.humanoid-walk.anim.glb` for shared retargetable animations, `prop.oak-tree-bark.tex.webp` for extracted textures, and `prop.windmill.mesh-anim.glb` under `bundles/`). Unsplit multi-part sources and reference images live in `assets/inbox/`.
 
 ## Prerequisites
 
@@ -34,8 +34,8 @@ node assets/bin/convert-asset.mjs <input> --uv-template <out.svg>
 Flags:
 
 - `--inspect` — print mesh stats (verts/tris/meter bounds/UVs/materials), armature bones & Hips height, images, and actions.
-- `--mesh <name>` (alias `--character`) — strips animations, resets to rest pose, applies scale/rotation to 1:1 meters, extracts images to `www/textures/*.webp`, strips baked image nodes, and writes `www/meshes/<name>.glb`.
-- `--anim <name>` — strips meshes/materials, normalizes armature scale (scaling bone location keyframes to meters), renames the action, and writes `www/animations/<name>.glb`.
+- `--mesh <name>` (alias `--character`) — strips animations, resets to rest pose, applies scale/rotation to 1:1 meters, extracts images to `www/tex/*.webp`, strips baked image nodes, and writes `www/mesh/<name>.glb` (pass `<kind>.<descriptor>.mesh` as `<name>`, e.g. `unit.human-female.mesh`).
+- `--anim <name>` — strips meshes/materials, normalizes armature scale (scaling bone location keyframes to meters), renames the action, and writes `www/anim/<name>.glb` (pass `<kind>.<descriptor>.anim` as `<name>`, e.g. `unit.humanoid-walk.anim`).
 - `--uv-template <out.svg>` — writes a 1024×1024 UV wireframe SVG color-coded by dominant bone region (head = yellow, torso/arms = cyan, legs/feet = magenta).
 - `--no-textures` — skip extracting embedded textures.
 - `--embed-textures` — embed WebP textures inside the exported `.glb`.
@@ -43,9 +43,8 @@ Flags:
 
 ## Runtime Integration
 
-- **`src/lib/rig.ts` (`RigLibrary`)** caches each character and animation `.glb` once per scene via Babylon's `LoadAssetContainerAsync`, instantiates independent unit skeletons (`instantiateModelsToScene`), and retargets shared `AnimationGroup` clips by bone/node name while sharing keyframe buffers across units.
-- **`src/lib/playback.ts` (`UnitActor` / `UnitActorFactory`)** is the rendering seam between tactical playback and character visuals.
-- **`src/lib/stub-maria.ts`** is the isolated throw-away binding for the Maria J J Ong prototype.
+- **`ts/client/src/rig.ts` (`RigLibrary`)** caches each character and animation `.glb` once per scene via Babylon's `LoadAssetContainerAsync`, instantiates independent unit skeletons (`instantiateModelsToScene`), and retargets shared `AnimationGroup` clips by bone/node name while sharing keyframe buffers across units.
+- **`ts/client/src/playback.ts` (`UnitActor` / `UnitActorFactory`)** is the rendering seam between tactical playback and character visuals.
 
 ## UVs, Textures & Modular Gear Strategy
 

@@ -106,6 +106,7 @@ if (env.clean) {
   if (boolArg('--clean-exit')) ps.exit(0);
 }
 
+env.initLog();
 startConsole();
 startDevServer();
 

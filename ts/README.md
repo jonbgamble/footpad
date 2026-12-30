@@ -11,7 +11,7 @@ Build runner: `./ts/build` (sources in `ts/.build/src/`).
 ./ts/build lib      # single package (does NOT emit manifests)
 ```
 
-Only an unqualified full build writes `www/js/manifest.json` and `www/js/manifest.<hash>.js`.
+All `ts/build` output is teed in plain text to `ts/.build/build/dev.log`. Only an unqualified full build writes `www/js/manifest.json` and `www/js/manifest.<hash>.js`.
 
 ## Workspace Packages
 
@@ -53,4 +53,4 @@ String, array, or `{ "path": "<glob>", "omit"?: true, "catalog"?: "<path>" }`.
 
 - `www/js/manifest.json`: read by the `-d` dev server to inject stylesheet, `manifest.<hash>.js`, `modulepreload` chunks, and entry script into `index.html`.
 - `www/js/manifest.<hash>.js`: sets `window.footpad.manifest`. Resolve runtime URLs via `assetUrl()` / `jsUrl()` in `ts/client/src/asset.ts`.
-- `/assets/hashed/*` and hashed `/assets/javascript/*` are served `immutable`.
+- `/assets/hashed/*` and hashed `/assets/js/*` are served `immutable`.
