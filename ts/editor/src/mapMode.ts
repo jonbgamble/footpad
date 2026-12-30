@@ -1,5 +1,9 @@
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { isEditableTarget } from 'client/camera';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'client/mapLoader';
@@ -33,6 +37,24 @@ export interface EditorModeContext {
   setBoundsProvider(fn: (() => { min: { x: number; z: number }; max: { x: number; z: number } }) | undefined): void;
 }
 
+function createCheckerMaterial(scene: Scene): { mat: StandardMaterial; tex: DynamicTexture } {
+  const tex = new DynamicTexture('editorChecker', { width: 2, height: 2 }, scene, false, Texture.NEAREST_SAMPLINGMODE);
+  const ctx = tex.getContext();
+  ctx.fillStyle = '#3a4046';
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.fillRect(1, 1, 1, 1);
+  ctx.fillStyle = '#2e3439';
+  ctx.fillRect(1, 0, 1, 1);
+  ctx.fillRect(0, 1, 1, 1);
+  tex.update(false);
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  const mat = new StandardMaterial('editorCheckerMat', scene);
+  mat.diffuseTexture = tex;
+  mat.specularColor = new Color3(0.06, 0.06, 0.06);
+  return { mat, tex };
+}
+
 export interface EditorMode {
   readonly id: string;
   readonly label: string;
@@ -54,11 +76,13 @@ export function createMapEditorMode(): EditorMode {
       const store = new MapStore(initial.map, initial.catalog);
       const overlay = new MapOverlay(ctx.scene);
       let renderer: MapRenderer | undefined;
+      let checkerTex: DynamicTexture | undefined;
 
       ctx.setBoundsProvider(() => store.snapshot.map.bounds);
 
       const opts = {
         gridSnap: 0.5,
+        checkerSize: 1,
         snapToGround: true,
         showZones: true,
         showWaypoints: true,
@@ -113,12 +137,22 @@ export function createMapEditorMode(): EditorMode {
         refreshPanels();
       };
 
+      const applyChecker = () => {
+        if (!checkerTex) return;
+        const { terrain } = store.snapshot.map;
+        const width = terrain.kind === 'flat' ? terrain.width : (terrain.cols - 1) * terrain.cellSize;
+        const depth = terrain.kind === 'flat' ? terrain.depth : (terrain.rows - 1) * terrain.cellSize;
+        checkerTex.uScale = width / (opts.checkerSize * 2);
+        checkerTex.vScale = depth / (opts.checkerSize * 2);
+      };
+
       const panelCallbacks: PanelCallbacks = {
         getActiveTool: () => activeTool.id,
         setActiveTool,
         getOptions: () => opts,
         setOption(key, value) {
           opts[key] = value;
+          if (key === 'checkerSize') applyChecker();
           const snap = store.snapshot;
           overlay.sync(snap.map, snap.catalog, snap.selection, opts);
           refreshPanels();
@@ -144,6 +178,12 @@ export function createMapEditorMode(): EditorMode {
         const snap = store.snapshot;
         renderer?.dispose();
         renderer = new MapRenderer(ctx.scene, snap.map, snap.catalog);
+        const oldMat = renderer.ground.material;
+        const next = createCheckerMaterial(ctx.scene);
+        checkerTex = next.tex;
+        renderer.ground.material = next.mat;
+        oldMat?.dispose(false, true);
+        applyChecker();
         overlay.sync(snap.map, snap.catalog, snap.selection, opts);
       };
 

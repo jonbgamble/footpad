@@ -16,6 +16,7 @@ export interface PanelCallbacks {
   setActiveTool(id: MapToolId): void;
   getOptions(): {
     gridSnap: number;
+    checkerSize: number;
     snapToGround: boolean;
     showZones: boolean;
     showWaypoints: boolean;
@@ -82,6 +83,14 @@ export function renderLeftPanel(
     (v) => cb.setOption('gridSnap', Number(v)),
   ));
   snapSec.append(snapRow);
+
+  const checkerRow = div('field');
+  const checkerInput = numberInput(opts.checkerSize, 1, (v) => {
+    cb.setOption('checkerSize', Math.max(1, Math.round(v)));
+  });
+  checkerInput.min = '1';
+  checkerRow.append(labelSpan('Checker (m)'), checkerInput);
+  snapSec.append(checkerRow);
 
   const toggleRow1 = div('row');
   toggleRow1.append(
