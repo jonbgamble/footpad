@@ -46,7 +46,7 @@ export function createBoardScene(
  * - W/A/S/D: camera-relative ground panning
  * - Q/E: orbit rotation around target
  * - Mouse wheel: zoom
- * - Mouse vertical drag: elevation (beta)
+ * - Right-drag / Middle-drag: orbit & elevation (leaving Left-mouse free for selection/tools)
  */
 export function createBoardCamera(
   scene: Scene,
@@ -60,14 +60,17 @@ export function createBoardCamera(
   camera.upperBetaLimit = Math.PI / 2 - 0.1;
   camera.wheelPrecision = 15;
   camera.panningSensibility = 0;
-  camera.angularSensibilityX = Number.POSITIVE_INFINITY;
+  camera.angularSensibilityX = 650;
   camera.angularSensibilityY = 500;
   camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+  const pointers = camera.inputs.attached.pointers as { buttons?: number[] } | undefined;
+  if (pointers) pointers.buttons = [1, 2];
   camera.attachControl(canvas, true);
 
   const held = new Set<string>();
   const abort = new AbortController();
 
+  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault(), { signal: abort.signal });
   window.addEventListener(
     'keydown',
     (ev) => {

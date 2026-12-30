@@ -1,5 +1,5 @@
-import type { MapDef, MapDynamicState, PropCatalog, PropInstance, SurfaceKind, ZoneDef } from './map';
-import type { UnitId, Vec3 } from './protocol';
+import type { MapDef, MapDynamicState, PropCatalog, PropInstance, SurfaceKind, ZoneDef } from './map.ts';
+import type { UnitId, Vec3 } from './protocol.ts';
 
 // Cylindrical tactical volume for a unit at a given stance.
 export interface UnitVolume {
@@ -41,6 +41,12 @@ export interface PathResult {
   length: number;
 }
 
+export interface PathOptions {
+  maxDist?: number;
+  units?: readonly UnitVolume[];
+  ignoreUnitId?: UnitId;
+}
+
 /**
  * Pure-TS spatial and tactical query interface compiled from a MapDef + PropCatalog.
  * Instantiated identically by both the authoritative shard server and the client planner.
@@ -52,7 +58,7 @@ export interface TacticalWorld {
    * Highest walkable surface at (x, z) at or below yHint + stepHeight.
    * Omit yHint to query the top-most surface.
    */
-  sampleGround(x: number, z: number, yHint?: number): GroundSample | undefined;
+  sampleGround(x: number, z: number, yHint?: number, ignorePropId?: string): GroundSample | undefined;
 
   // Cast a ray against terrain, static/dynamic colliders, and optionally unit volumes.
   raycast(
@@ -66,8 +72,13 @@ export interface TacticalWorld {
     },
   ): RaycastHit | undefined;
 
-  // Multi-point line-of-sight test from observer eye to target volume.
-  checkLos(observer: UnitVolume, target: UnitVolume, blockers?: readonly UnitVolume[]): LosResult;
+  // Multi-point solidity-attenuated visibility/exposure test from observer eye to target volume.
+  checkLos(
+    observer: UnitVolume,
+    target: UnitVolume,
+    blockers?: readonly UnitVolume[],
+    layerMask?: number,
+  ): LosResult;
 
   // Check whether a unit cylinder can stand at pos without intersecting MOVE geometry or units.
   canStandAt(
@@ -79,7 +90,7 @@ export interface TacticalWorld {
   ): boolean;
 
   // Compute a continuous walkable path between two world positions.
-  findPath(from: Vec3, to: Vec3, radius: number, height: number, maxDist?: number): PathResult;
+  findPath(from: Vec3, to: Vec3, radius: number, height: number, options?: PathOptions): PathResult;
 
   // Query semantic zones containing a world point.
   zonesAt(point: Vec3): ZoneDef[];

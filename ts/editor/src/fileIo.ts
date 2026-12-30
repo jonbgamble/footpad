@@ -58,6 +58,30 @@ export async function saveJsonFile(suggestedName: string, data: unknown): Promis
   return true;
 }
 
+export async function fetchServerMapList(): Promise<string[] | undefined> {
+  try {
+    const res = await fetch('/dev/maps', { cache: 'no-store' });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { maps?: unknown };
+    return Array.isArray(body.maps) ? body.maps.filter((m): m is string => typeof m === 'string') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function saveMapToServer(map: MapDef): Promise<boolean> {
+  try {
+    const res = await fetch(`/dev/maps/${encodeURIComponent(map.id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(serializeMapDef(map)),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function serializeMapDef(map: MapDef): Record<string, unknown> {
   const terrain =
     map.terrain.kind === 'heightfield'

@@ -3,6 +3,7 @@ dist/
 www/js/
 www/hashed/
 www/npm/
+www/manifest.json
 ts/*/tsconfig.tsbuildinfo
 ts/.build/build/
 ts/.build/instance.lock

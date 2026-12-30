@@ -185,6 +185,8 @@ export class MapOverlay {
     this.ownedMats.length = 0;
   }
 
+  // PARKED FOR ENCOUNTER EDITOR: please move zone & waypoint overlays into the future
+  // mission/encounter authoring mode once our first encounter is proven in code.
   private syncZones(map: MapDef, selection: EditorSelection, visible: boolean): void {
     this.zonesRoot?.dispose(false, true);
     this.zonesRoot = undefined;

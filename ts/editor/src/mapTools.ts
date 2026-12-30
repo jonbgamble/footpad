@@ -4,11 +4,13 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { MapRenderer } from 'client/mapRenderer';
 import type { TerrainDef, ZoneKind } from 'lib/map';
 import type { Vec3 } from 'lib/protocol';
-import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, sampleTerrain, unitToVolume } from 'lib/tacticalWorld';
+import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
 import type { MapOverlay } from './mapOverlay';
 import type { MapStore } from './mapStore';
 
-export type MapToolId = 'select' | 'place' | 'sculpt' | 'zone' | 'waypoint' | 'test';
+export type ActiveMapToolId = 'select' | 'place' | 'sculpt' | 'test';
+// 'zone' and 'waypoint' are parked for the future encounter/mission editor mode.
+export type MapToolId = ActiveMapToolId | 'zone' | 'waypoint';
 export type SculptBrushOp = 'raise' | 'lower' | 'smooth' | 'flatten';
 
 export interface ToolContext {
@@ -21,12 +23,13 @@ export interface ToolContext {
   readonly gridSnap: number;
   readonly snapToGround: boolean;
   readonly activeArchetype: string;
-  readonly activeZoneKind: ZoneKind;
-  readonly activeZoneShape: 'box' | 'cylinder';
-  readonly activeWaypointGroup: string;
   readonly sculptOp: SculptBrushOp;
   readonly brushRadius: number;
   readonly brushStrength: number;
+  // Parked encounter tool options (unused by active map editor UI).
+  readonly activeZoneKind?: ZoneKind;
+  readonly activeZoneShape?: 'box' | 'cylinder';
+  readonly activeWaypointGroup?: string;
   setStatus(text: string): void;
 }
 
@@ -44,29 +47,36 @@ function snapCoord(v: number, step: number): number {
   return step > 0 ? Math.round(v / step) * step : Math.round(v * 100) / 100;
 }
 
-function pickGroundPoint(ctx: ToolContext, x: number, y: number): Vec3 | undefined {
+function pickWalkablePoint(ctx: ToolContext, x: number, y: number, ignorePropId?: string): Vec3 | undefined {
   const renderer = ctx.getRenderer();
   if (!renderer) return undefined;
-  const pick = ctx.scene.pick(x, y, (m: AbstractMesh) => m === renderer.ground);
+  const pick = ctx.scene.pick(
+    x,
+    y,
+    (m: AbstractMesh) =>
+      renderer.isWalkable(m) &&
+      (!ignorePropId || (m.metadata as { propId?: string } | null)?.propId !== ignorePropId),
+  );
   if (!pick?.hit || !pick.pickedPoint) return undefined;
   const px = snapCoord(pick.pickedPoint.x, ctx.gridSnap);
   const pz = snapCoord(pick.pickedPoint.z, ctx.gridSnap);
+  const world = ctx.store.snapshot.world;
   const py = ctx.snapToGround
-    ? (sampleTerrain(ctx.store.snapshot.map.terrain, px, pz)?.y ?? pick.pickedPoint.y)
+    ? ((world.sampleGround(px, pz, pick.pickedPoint.y + 0.25, ignorePropId) ??
+        world.sampleGround(px, pz, undefined, ignorePropId))?.y ?? pick.pickedPoint.y)
     : pick.pickedPoint.y;
   return { x: px, y: Math.round(py * 100) / 100, z: pz };
 }
 
 export function createSelectTool(): MapTool {
-  let dragging: { kind: 'prop'; id: string } | { kind: 'waypoint'; group: string; index: number } | undefined;
+  let draggingId: string | undefined;
   let moved = false;
 
   const finishDrag = (ctx: ToolContext) => {
-    if (!dragging) return;
-    ctx.camera.attachControl(ctx.canvas, true);
+    if (!draggingId) return;
     if (moved) ctx.store.endGesture(false);
     else ctx.store.discardGesture();
-    dragging = undefined;
+    draggingId = undefined;
   };
 
   return {
@@ -77,56 +87,30 @@ export function createSelectTool(): MapTool {
     },
     onPointerDown(ctx, x, y) {
       const pick = ctx.scene.pick(x, y);
-      const meta = pick?.pickedMesh?.metadata as
-        | { propId?: string; zoneId?: string; waypoint?: { group: string; index: number } }
-        | undefined;
-
-      if (meta?.waypoint) {
-        ctx.store.select({ kind: 'waypoint', ...meta.waypoint });
-        dragging = { kind: 'waypoint', ...meta.waypoint };
-        moved = false;
-        ctx.store.beginGesture();
-        ctx.camera.detachControl();
-        return;
-      }
+      const meta = pick?.pickedMesh?.metadata as { propId?: string } | undefined;
       if (meta?.propId) {
         ctx.store.select({ kind: 'prop', id: meta.propId });
-        dragging = { kind: 'prop', id: meta.propId };
+        draggingId = meta.propId;
         moved = false;
         ctx.store.beginGesture();
-        ctx.camera.detachControl();
-        return;
-      }
-      if (meta?.zoneId) {
-        ctx.store.select({ kind: 'zone', id: meta.zoneId });
         return;
       }
       ctx.store.select(undefined);
     },
     onPointerMove(ctx, x, y) {
-      if (!dragging) return;
-      const pt = pickGroundPoint(ctx, x, y);
+      if (!draggingId) return;
+      const id = draggingId;
+      const pt = pickWalkablePoint(ctx, x, y, id);
       if (!pt) return;
       moved = true;
-      const target = dragging;
       ctx.store.mutateGesture((draft) => {
-        if (target.kind === 'prop') {
-          const prop = draft.props.find((p) => p.id === target.id);
-          if (!prop) return;
-          prop.pos.x = pt.x;
-          prop.pos.z = pt.z;
-          if (ctx.snapToGround) prop.pos.y = pt.y;
-          const node = ctx.getRenderer()?.getPropNode(prop.id);
-          node?.position.set(prop.pos.x, prop.pos.y, prop.pos.z);
-        } else {
-          const list = draft.waypoints?.[target.group];
-          const wp = list?.[target.index];
-          if (wp) {
-            wp.x = pt.x;
-            wp.y = pt.y;
-            wp.z = pt.z;
-          }
-        }
+        const prop = draft.props.find((p) => p.id === id);
+        if (!prop) return;
+        prop.pos.x = pt.x;
+        prop.pos.z = pt.z;
+        if (ctx.snapToGround) prop.pos.y = pt.y;
+        const node = ctx.getRenderer()?.getPropNode(prop.id);
+        node?.position.set(prop.pos.x, prop.pos.y, prop.pos.z);
       });
     },
     onPointerUp(ctx) {
@@ -143,11 +127,11 @@ export function createPlacePropTool(): MapTool {
       ctx.overlay.setGhost(undefined, ctx.store.snapshot.catalog);
     },
     onPointerMove(ctx, x, y) {
-      const pt = pickGroundPoint(ctx, x, y);
+      const pt = pickWalkablePoint(ctx, x, y);
       ctx.overlay.setGhost(pt ? ctx.activeArchetype : undefined, ctx.store.snapshot.catalog, pt);
     },
     onPointerDown(ctx, x, y) {
-      const pt = pickGroundPoint(ctx, x, y);
+      const pt = pickWalkablePoint(ctx, x, y);
       if (!pt || !ctx.activeArchetype) return;
       ctx.store.addProp(ctx.activeArchetype, pt);
     },
@@ -211,7 +195,6 @@ export function createSculptTool(): MapTool {
     },
     deactivate(ctx) {
       if (sculpting) {
-        ctx.camera.attachControl(ctx.canvas, true);
         ctx.store.endGesture(false);
         sculpting = false;
       }
@@ -227,7 +210,6 @@ export function createSculptTool(): MapTool {
       lastX = pt.x;
       lastZ = pt.z;
       lastTime = performance.now();
-      ctx.camera.detachControl();
       ctx.store.beginGesture();
       applyDab(ctx, pt, shiftKey);
     },
@@ -251,7 +233,6 @@ export function createSculptTool(): MapTool {
     onPointerUp(ctx) {
       if (!sculpting) return;
       sculpting = false;
-      ctx.camera.attachControl(ctx.canvas, true);
       ctx.store.endGesture(false);
     },
   };
@@ -321,14 +302,16 @@ function applyBrushStroke(
   }
 }
 
+// PARKED FOR ENCOUNTER EDITOR: zone & waypoint placement tools belong in the future
+// mission/encounter editor mode rather than terrain/prop authoring.
 export function createZoneTool(): MapTool {
   return {
     id: 'zone',
     label: 'Add Zone',
     onPointerDown(ctx, x, y) {
-      const pt = pickGroundPoint(ctx, x, y);
+      const pt = pickWalkablePoint(ctx, x, y);
       if (!pt) return;
-      const kind = ctx.activeZoneKind;
+      const kind = ctx.activeZoneKind ?? 'deploy';
       if (ctx.activeZoneShape === 'cylinder') {
         ctx.store.addZone({
           kind,
@@ -348,12 +331,13 @@ export function createZoneTool(): MapTool {
   };
 }
 
+// PARKED FOR ENCOUNTER EDITOR: find this a forever home alongside patrol authoring.
 export function createWaypointTool(): MapTool {
   return {
     id: 'waypoint',
     label: 'Waypoint',
     onPointerDown(ctx, x, y) {
-      const pt = pickGroundPoint(ctx, x, y);
+      const pt = pickWalkablePoint(ctx, x, y);
       if (!pt) return;
       ctx.store.addWaypoint(ctx.activeWaypointGroup || 'patrol-1', pt);
     },

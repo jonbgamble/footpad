@@ -8,20 +8,24 @@ import type { Scene } from '@babylonjs/core/scene';
 import { isEditableTarget } from 'client/camera';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'client/mapLoader';
 import { MapRenderer } from 'client/mapRenderer';
-import { parseMapDef, parsePropCatalog, type ZoneKind } from 'lib/map';
-import { pickJsonFile, saveJsonFile, serializeMapDef } from './fileIo';
+import { parseMapDef, parsePropCatalog } from 'lib/map';
+import {
+  fetchServerMapList,
+  pickJsonFile,
+  saveJsonFile,
+  saveMapToServer,
+  serializeMapDef,
+} from './fileIo';
 import { MapOverlay } from './mapOverlay';
-import { renderLeftPanel, renderRightPanel, type PanelCallbacks } from './mapPanels';
+import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels';
 import { createBlankMap, MapStore } from './mapStore';
 import {
   createPlacePropTool,
   createSculptTool,
   createSelectTool,
   createTestQueryTool,
-  createWaypointTool,
-  createZoneTool,
+  type ActiveMapToolId,
   type MapTool,
-  type MapToolId,
   type SculptBrushOp,
   type ToolContext,
 } from './mapTools';
@@ -80,31 +84,28 @@ export function createMapEditorMode(): EditorMode {
 
       ctx.setBoundsProvider(() => store.snapshot.map.bounds);
 
-      const opts = {
+      const opts: PanelOptions = {
         gridSnap: 0.5,
         checkerSize: 1,
         snapToGround: true,
-        showZones: true,
-        showWaypoints: true,
+        // PARKED FOR ENCOUNTER EDITOR: zones & waypoints stay hidden during terrain/prop authoring.
+        showZones: false,
+        showWaypoints: false,
         showColliders: false,
         activeArchetype: Object.keys(initial.catalog)[0] ?? '',
-        activeZoneKind: 'deploy' as ZoneKind,
-        activeZoneShape: 'box' as 'box' | 'cylinder',
-        activeWaypointGroup: 'patrol-1',
         sculptOp: 'raise' as SculptBrushOp,
         brushRadius: 4,
         brushStrength: 0.8,
         testStatus: '',
       };
 
-      const tools: Record<MapToolId, MapTool> = {
+      const tools: Record<ActiveMapToolId, MapTool> = {
         select: createSelectTool(),
         place: createPlacePropTool(),
         sculpt: createSculptTool(),
-        zone: createZoneTool(),
-        waypoint: createWaypointTool(),
         test: createTestQueryTool(),
       };
+      let activeToolId: ActiveMapToolId = 'select';
       let activeTool: MapTool = tools.select;
 
       const makeToolCtx = (): ToolContext => ({
@@ -117,9 +118,6 @@ export function createMapEditorMode(): EditorMode {
         gridSnap: opts.gridSnap,
         snapToGround: opts.snapToGround,
         activeArchetype: opts.activeArchetype,
-        activeZoneKind: opts.activeZoneKind,
-        activeZoneShape: opts.activeZoneShape,
-        activeWaypointGroup: opts.activeWaypointGroup,
         sculptOp: opts.sculptOp,
         brushRadius: opts.brushRadius,
         brushStrength: opts.brushStrength,
@@ -129,9 +127,10 @@ export function createMapEditorMode(): EditorMode {
         },
       });
 
-      const setActiveTool = (id: MapToolId) => {
-        if (activeTool.id === id) return;
+      const setActiveTool = (id: ActiveMapToolId) => {
+        if (activeToolId === id) return;
         activeTool.deactivate?.(makeToolCtx());
+        activeToolId = id;
         activeTool = tools[id];
         activeTool.activate?.(makeToolCtx());
         refreshPanels();
@@ -147,47 +146,21 @@ export function createMapEditorMode(): EditorMode {
       };
 
       const panelCallbacks: PanelCallbacks = {
-        getActiveTool: () => activeTool.id,
+        getActiveTool: () => activeToolId,
         setActiveTool,
         getOptions: () => opts,
         setOption(key, value) {
           opts[key] = value;
           if (key === 'checkerSize') applyChecker();
           const snap = store.snapshot;
-          overlay.sync(snap.map, snap.catalog, snap.selection, opts);
+          if (key === 'showColliders' || key === 'showZones' || key === 'showWaypoints') {
+            overlay.sync(snap.map, snap.catalog, snap.selection, opts);
+          }
           refreshPanels();
         },
       };
 
-      const refreshTopBar = () => {
-        const snap = store.snapshot;
-        ctx.docStatus.textContent = `${snap.map.id}${snap.dirty ? ' *' : ''} · ${snap.map.props.length} props`;
-        ctx.docStatus.className = snap.dirty ? 'dirty' : '';
-        btnUndo.disabled = !snap.canUndo;
-        btnRedo.disabled = !snap.canRedo;
-      };
-
-      const refreshPanels = () => {
-        const snap = store.snapshot;
-        renderLeftPanel(ctx.leftPanel, store, snap, panelCallbacks);
-        renderRightPanel(ctx.rightPanel, store, snap);
-        refreshTopBar();
-      };
-
-      const rebuildVisuals = () => {
-        const snap = store.snapshot;
-        renderer?.dispose();
-        renderer = new MapRenderer(ctx.scene, snap.map, snap.catalog);
-        const oldMat = renderer.ground.material;
-        const next = createCheckerMaterial(ctx.scene);
-        checkerTex = next.tex;
-        renderer.ground.material = next.mat;
-        oldMat?.dispose(false, true);
-        applyChecker();
-        overlay.sync(snap.map, snap.catalog, snap.selection, opts);
-      };
-
-      // Topbar file actions
+      // Topbar file actions & dev-server map switcher
       const mkBtn = (label: string, onClick: () => void) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -196,17 +169,97 @@ export function createMapEditorMode(): EditorMode {
         return b;
       };
 
+      const knownMaps = new Set<string>([initial.map.id]);
+      let serverMapsAvailable = false;
+      const mapSelect = document.createElement('select');
+      mapSelect.title = 'Switch map in www/maps/';
+      mapSelect.hidden = true;
+
+      const syncMapSelect = () => {
+        if (!serverMapsAvailable) return;
+        const currentId = store.snapshot.map.id;
+        const sorted = [...new Set([...knownMaps, currentId])].sort();
+        const sig = sorted.join('\0');
+        if (mapSelect.dataset.sig !== sig) {
+          mapSelect.dataset.sig = sig;
+          mapSelect.replaceChildren();
+          for (const id of sorted) {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = `${id}.json`;
+            mapSelect.append(opt);
+          }
+        }
+        if (document.activeElement !== mapSelect) {
+          mapSelect.value = currentId;
+        }
+      };
+
+      mapSelect.addEventListener('change', async () => {
+        const nextId = mapSelect.value;
+        const cur = store.snapshot;
+        if (!nextId || nextId === cur.map.id) return;
+        if (cur.dirty && !confirm(`Discard unsaved changes to "${cur.map.id}"?`)) {
+          mapSelect.value = cur.map.id;
+          return;
+        }
+        try {
+          const res = await fetch(`/assets/maps/${encodeURIComponent(nextId)}.json`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          store.loadMap(parseMapDef(await res.json()));
+        } catch (err) {
+          alert(`Failed to load ${nextId}.json: ${err instanceof Error ? err.message : String(err)}`);
+          mapSelect.value = store.snapshot.map.id;
+        }
+      });
+
+      fetchServerMapList().then((list) => {
+        if (!list) return;
+        serverMapsAvailable = true;
+        for (const id of list) knownMaps.add(id);
+        mapSelect.hidden = false;
+        syncMapSelect();
+      });
+
+      const saveCurrentMap = async () => {
+        if (
+          document.activeElement instanceof HTMLInputElement &&
+          (ctx.leftPanel.contains(document.activeElement) || ctx.rightPanel.contains(document.activeElement))
+        ) {
+          document.activeElement.dispatchEvent(new Event('change'));
+        }
+        const snap = store.snapshot;
+        if (serverMapsAvailable && (await saveMapToServer(snap.map))) {
+          knownMaps.add(snap.map.id);
+          store.markSaved();
+          syncMapSelect();
+          return;
+        }
+        if (await saveJsonFile(`${snap.map.id}.json`, serializeMapDef(snap.map))) {
+          store.markSaved();
+        }
+      };
+
       const btnNew = mkBtn('New Flat', () => store.loadMap(createBlankMap('untitled', 60, 60, 'flat')));
       const btnNewHf = mkBtn('New Heightfield', () =>
         store.loadMap(createBlankMap('untitled', 60, 60, 'heightfield', 2)),
       );
-      const btnOpen = mkBtn('Open Map', async () => {
+      const btnSave = mkBtn('Save', () => {
+        saveCurrentMap();
+      });
+      const btnOpen = mkBtn('Import', async () => {
         try {
           const picked = await pickJsonFile();
           if (!picked) return;
           store.loadMap(parseMapDef(picked.data));
         } catch (err) {
           alert(err instanceof Error ? err.message : String(err));
+        }
+      });
+      const btnExport = mkBtn('Export', async () => {
+        const snap = store.snapshot;
+        if (await saveJsonFile(`${snap.map.id}.json`, serializeMapDef(snap.map))) {
+          store.markSaved();
         }
       });
       const btnCatalog = mkBtn('Load Catalog', async () => {
@@ -222,15 +275,53 @@ export function createMapEditorMode(): EditorMode {
           alert(err instanceof Error ? err.message : String(err));
         }
       });
-      const btnSave = mkBtn('Save Map', async () => {
-        const snap = store.snapshot;
-        if (await saveJsonFile(`${snap.map.id}.json`, serializeMapDef(snap.map))) {
-          store.markSaved();
-        }
-      });
       const btnUndo = mkBtn('Undo', () => store.undo());
       const btnRedo = mkBtn('Redo', () => store.redo());
-      ctx.fileActions.replaceChildren(btnNew, btnNewHf, btnOpen, btnCatalog, btnSave, btnUndo, btnRedo);
+      ctx.fileActions.replaceChildren(
+        mapSelect,
+        btnNew,
+        btnNewHf,
+        btnSave,
+        btnOpen,
+        btnExport,
+        btnCatalog,
+        btnUndo,
+        btnRedo,
+      );
+
+      const leftPanelCtrl = mountLeftPanel(ctx.leftPanel, store, panelCallbacks);
+      const rightPanelCtrl = mountRightPanel(ctx.rightPanel, store);
+
+      const refreshTopBar = () => {
+        const snap = store.snapshot;
+        ctx.docStatus.textContent = `${snap.map.id}${snap.dirty ? ' *' : ''} · ${snap.map.props.length} props`;
+        ctx.docStatus.className = snap.dirty ? 'dirty' : '';
+        btnUndo.disabled = !snap.canUndo;
+        btnRedo.disabled = !snap.canRedo;
+        syncMapSelect();
+      };
+
+      const refreshPanels = () => {
+        const snap = store.snapshot;
+        leftPanelCtrl.sync(snap);
+        rightPanelCtrl.sync(snap);
+        refreshTopBar();
+      };
+
+      // TODO(scalability): Route prop add/remove/transform commits through incremental MapRenderer
+      // methods instead of disposing and recreating the full MapRenderer once .glb props land.
+      const rebuildVisuals = () => {
+        const snap = store.snapshot;
+        renderer?.dispose();
+        renderer = new MapRenderer(ctx.scene, snap.map, snap.catalog);
+        const oldMat = renderer.ground.material;
+        const next = createCheckerMaterial(ctx.scene);
+        checkerTex = next.tex;
+        renderer.ground.material = next.mat;
+        oldMat?.dispose(false, true);
+        applyChecker();
+        overlay.sync(snap.map, snap.catalog, snap.selection, opts);
+      };
 
       const rotStepEl = document.getElementById('cheat-rot-step');
       let shiftHeld = false;
@@ -243,12 +334,12 @@ export function createMapEditorMode(): EditorMode {
       const unsub = store.subscribe((snap, change) => {
         if (change === 'full') {
           overlay.setBrushRing();
-          if (activeTool.id === 'sculpt') {
+          if (activeToolId === 'sculpt') {
             opts.testStatus =
               snap.map.terrain.kind === 'flat'
                 ? 'Map is flat — convert to heightfield in the panel to sculpt'
                 : '';
-          } else if (activeTool.id === 'test') {
+          } else if (activeToolId === 'test') {
             activeTool.deactivate?.(makeToolCtx());
             activeTool.activate?.(makeToolCtx());
           }
@@ -257,8 +348,12 @@ export function createMapEditorMode(): EditorMode {
           overlay.sync(snap.map, snap.catalog, snap.selection, opts, change);
         }
 
-        if (change === 'gesture') refreshTopBar();
-        else refreshPanels();
+        if (change === 'gesture') {
+          rightPanelCtrl.sync(snap);
+          refreshTopBar();
+        } else {
+          refreshPanels();
+        }
         syncCheatSheet();
       });
 
@@ -279,18 +374,31 @@ export function createMapEditorMode(): EditorMode {
         shiftHeld = next;
         syncCheatSheet();
       };
-      window.addEventListener('pointerup', (ev) => {
-        if (ev.button === 0) activeTool.onPointerUp?.(makeToolCtx());
-      }, { signal: abort.signal });
+      window.addEventListener(
+        'pointerup',
+        (ev) => {
+          if (ev.button === 0) activeTool.onPointerUp?.(makeToolCtx());
+        },
+        { signal: abort.signal },
+      );
       window.addEventListener('keyup', (ev) => setShift(ev.shiftKey), { signal: abort.signal });
-      window.addEventListener('blur', () => {
-        setShift(false);
-        activeTool.onPointerUp?.(makeToolCtx());
-      }, { signal: abort.signal });
+      window.addEventListener(
+        'blur',
+        () => {
+          setShift(false);
+          activeTool.onPointerUp?.(makeToolCtx());
+        },
+        { signal: abort.signal },
+      );
       window.addEventListener(
         'keydown',
         (ev) => {
           setShift(ev.shiftKey);
+          if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.code === 'KeyS') {
+            ev.preventDefault();
+            saveCurrentMap();
+            return;
+          }
           if (isEditableTarget(ev.target)) return;
           if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyZ') {
             ev.preventDefault();

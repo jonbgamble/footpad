@@ -110,11 +110,7 @@ function bundleManifest(meta: es.Metafile = { inputs: {}, outputs: {} }) {
   const js: Manifest = {};
   for (const [filename, info] of Object.entries(meta.outputs)) {
     const out = splitPath(filename);
-    if (!out) continue;
-    if (out.name === 'lib') {
-      out.name = `lib.${out.hash}`;
-      js[out.name] = {};
-    } else js[out.name] = { hash: out.hash };
+    if (!out || out.name === 'lib') continue;
     const imports: string[] = [];
     for (const imp of info.imports) {
       if (imp.kind === 'import-statement') {
@@ -122,7 +118,7 @@ function bundleManifest(meta: es.Metafile = { inputs: {}, outputs: {} }) {
         if (path) imports.push(`${path.name}.${path.hash}.js`);
       }
     }
-    js[out.name].imports = imports;
+    js[out.name] = { hash: out.hash, imports };
   }
   updateManifest({ js });
 }

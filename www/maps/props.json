@@ -4,12 +4,13 @@
     "colliders": [
       {
         "shape": { "kind": "cylinder", "base": { "x": 0, "y": 0, "z": 0 }, "radius": 0.45, "height": 3.2 },
-        "layers": ["move", "los", "projectile", "coverHigh"],
+        "layers": ["move", "los", "projectile"],
         "surface": "wood"
       },
       {
         "shape": { "kind": "cylinder", "base": { "x": 0, "y": 2.5, "z": 0 }, "radius": 2.1, "height": 2.3 },
         "layers": ["los"],
+        "solidity": 0.65,
         "surface": "grass"
       }
     ]
@@ -20,6 +21,7 @@
       {
         "shape": { "kind": "cylinder", "base": { "x": 0, "y": 0, "z": 0 }, "radius": 1.15, "height": 1.5 },
         "layers": ["los"],
+        "solidity": 0.6,
         "surface": "grass"
       }
     ]
@@ -29,7 +31,7 @@
     "colliders": [
       {
         "shape": { "kind": "box", "center": { "x": 0, "y": 1.2, "z": 0 }, "halfExtents": { "x": 3.0, "y": 1.2, "z": 0.3 } },
-        "layers": ["move", "los", "projectile", "coverHigh"],
+        "layers": ["move", "los", "projectile"],
         "surface": "stone"
       }
     ]
@@ -39,7 +41,7 @@
     "colliders": [
       {
         "shape": { "kind": "box", "center": { "x": 0, "y": 0.45, "z": 0 }, "halfExtents": { "x": 0.7, "y": 0.45, "z": 0.7 } },
-        "layers": ["move", "projectile", "coverLow", "walkable"],
+        "layers": ["move", "los", "projectile", "walkable"],
         "surface": "wood"
       }
     ]

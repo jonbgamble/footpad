@@ -1,10 +1,11 @@
 import type { MapDef, PropCatalog, PropInstance, TerrainDef, ZoneDef } from 'lib/map';
 import type { Vec3 } from 'lib/protocol';
-import { createTacticalWorld, sampleTerrain } from 'lib/tacticalWorld';
+import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
 const MAX_HISTORY = 50;
 
+// Note: 'zone' and 'waypoint' selection branches are retained for the upcoming encounter/mission editor mode.
 export type EditorSelection =
   | { kind: 'prop'; id: string }
   | { kind: 'zone'; id: string }
@@ -43,10 +44,10 @@ export function createBlankMap(
           cellSize,
           cols: Math.max(2, Math.floor(width / cellSize) + 1),
           rows: Math.max(2, Math.floor(depth / cellSize) + 1),
-          heights: new Array<number>(
+          heights: new Float32Array(
             Math.max(2, Math.floor(width / cellSize) + 1) *
               Math.max(2, Math.floor(depth / cellSize) + 1),
-          ).fill(0),
+          ),
           defaultSurface: 'grass',
         }
       : { kind: 'flat', width, depth, y: 0, surface: 'grass' };
@@ -210,6 +211,7 @@ export class MapStore {
     return prop;
   }
 
+  // PARKED FOR ENCOUNTER EDITOR: move zone & waypoint mutation hooks into encounter mode when ready.
   addZone(zone: Omit<ZoneDef, 'id'> & { id?: string }): ZoneDef {
     const id =
       zone.id && !this.map.zones.some((z) => z.id === zone.id)
@@ -288,16 +290,32 @@ export class MapStore {
         cellSize,
         cols,
         rows,
-        heights: new Array<number>(cols * rows).fill(baseY),
+        heights: new Float32Array(cols * rows).fill(baseY),
         defaultSurface: flat.surface ?? 'grass',
       };
     });
   }
 
+  snapPropToGround(propId: string): void {
+    const cur = this.map.props.find((p) => p.id === propId);
+    if (!cur) return;
+    const g =
+      this.world.sampleGround(cur.pos.x, cur.pos.z, cur.pos.y + 0.5, propId) ??
+      this.world.sampleGround(cur.pos.x, cur.pos.z, undefined, propId);
+    if (!g) return;
+    this.commit((d) => {
+      const target = d.props.find((p) => p.id === propId);
+      if (target) target.pos.y = Math.round(g.y * 100) / 100;
+    });
+  }
+
   snapAllPropsToGround(): void {
     this.commit((d) => {
+      const w = createTacticalWorld(d, this.catalog);
       for (const prop of d.props) {
-        const g = sampleTerrain(d.terrain, prop.pos.x, prop.pos.z);
+        const g =
+          w.sampleGround(prop.pos.x, prop.pos.z, prop.pos.y + 0.5, prop.id) ??
+          w.sampleGround(prop.pos.x, prop.pos.z, undefined, prop.id);
         if (g) prop.pos.y = Math.round(g.y * 100) / 100;
       }
     });
@@ -317,7 +335,7 @@ export class MapStore {
 function cloneMap(map: MapDef): MapDef {
   const terrain: TerrainDef =
     map.terrain.kind === 'heightfield'
-      ? { ...map.terrain, heights: [...map.terrain.heights] }
+      ? { ...map.terrain, heights: new Float32Array(map.terrain.heights) }
       : { ...map.terrain };
   return {
     id: map.id,

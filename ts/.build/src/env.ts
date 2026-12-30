@@ -17,7 +17,6 @@ export interface Package {
 export interface Hash {
   path: string; // glob for assets
   catalog?: string; // file to update with hashed filenames
-  omit?: boolean; // omit from client manifest, default false
 }
 
 export interface Bundle {
@@ -34,8 +33,10 @@ export const env = new (class {
   readonly rootDir = resolve(dirname(new URL(import.meta.url).pathname), '../../..');
   readonly tsDir = join(this.rootDir, 'ts');
   readonly outDir = join(this.rootDir, 'www');
+  readonly manifestPath = join(this.outDir, 'manifest.json');
   readonly jsOutDir = join(this.outDir, 'js');
   readonly hashOutDir = join(this.outDir, 'hashed');
+  readonly mapsDir = join(this.outDir, 'maps');
   readonly buildDir = join(this.tsDir, '.build');
   readonly lockFile = join(this.buildDir, 'instance.lock');
   readonly buildTempDir = join(this.buildDir, 'build');

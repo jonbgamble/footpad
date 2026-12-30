@@ -19,6 +19,7 @@ const allGlobs = [
   'www/js',
   'www/npm',
   'www/hashed',
+  'www/manifest.json',
 ];
 
 export async function clean(globs?: string[] | 'force'): Promise<void> {

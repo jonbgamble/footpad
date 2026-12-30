@@ -8,14 +8,18 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { MapDef, PropCatalog } from 'lib/map';
-import type { PlaybackStep, UnitAppearance, UnitId, UnitState, Vec3 } from 'lib/protocol';
+import type { MovePace, PlaybackStep, UnitAppearance, UnitId, UnitState, Vec3 } from 'lib/protocol';
 import type { TacticalWorld } from 'lib/world';
 import { createBoardScene } from './camera';
 import { createBoardMaterial, MapRenderer } from './mapRenderer';
 
 const CAPSULE_HEIGHT = 1.8;
 const BOARD_SIZE = 40;
-const WALK_SPEED_MPS = 2.2;
+const PACE_SPEED_MPS: Record<MovePace, number> = {
+  sneak: 1.5,
+  walk: 2.2,
+  sprint: 3.4,
+};
 const TURN_SPEED_RAD_S = Math.PI * 3;
 const UNIT_COLORS = [
   new Color3(0.35, 0.72, 0.85),
@@ -125,6 +129,7 @@ export class Playback implements PlaybackHost {
         this.actors.set(unit.id, actor);
       }
       actor.root.position.set(unit.position.x, unit.position.y, unit.position.z);
+      if (unit.facing !== undefined) actor.root.rotation.y = unit.facing;
     });
   }
 
@@ -135,7 +140,7 @@ export class Playback implements PlaybackHost {
       onStep?.(step);
       switch (step.kind) {
         case 'move':
-          if (!(await this.animateMove(step.unitId, step.from, step.to))) return false;
+          if (!(await this.animateMove(step.unitId, step.from, step.to, step.pace))) return false;
           break;
         case 'ability':
           if (!(await this.animateAbility(step.unitId))) return false;
@@ -158,7 +163,12 @@ export class Playback implements PlaybackHost {
     this.engine.dispose();
   }
 
-  private async animateMove(unitId: UnitId, from: Vec3, to: Vec3): Promise<boolean> {
+  private async animateMove(
+    unitId: UnitId,
+    from: Vec3,
+    to: Vec3,
+    pace: MovePace = 'walk',
+  ): Promise<boolean> {
     const actor = this.actors.get(unitId);
     if (!actor) return true;
 
@@ -179,7 +189,7 @@ export class Playback implements PlaybackHost {
       if (!turned) return false;
     }
 
-    const walkMs = Math.max(200, (dist / WALK_SPEED_MPS) * 1000);
+    const walkMs = Math.max(150, (dist / PACE_SPEED_MPS[pace]) * 1000);
     let curY = from.y;
     actor.setMoving(true);
     try {

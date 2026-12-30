@@ -17,12 +17,11 @@ The server never loads `.glb` render meshes. Each `PropArchetype` defines:
 - An optional `renderMesh` reference (client only; when omitted, `MapRenderer` falls back to shaded collider primitives).
 - One or more lightweight **tactical colliders** (`box`, `cylinder`, or low-poly indexed `mesh`) tagged with a `TacticalLayer` bitmask and optional `SurfaceKind`.
 
-Layer bitmasks decouple movement, vision, projectiles, cover, and walkability:
+Layer bitmasks decouple movement, vision, projectiles, and walkability (with per-collider `solidity` in `(0, 1]` attenuating multi-ray LOS and projectile exposure instead of discrete low/high cover flags):
 
 - `MOVE` — blocks unit cylinders (walls, trunks, fences, deep water).
-- `LOS` — blocks sight rays (walls, hedges, canopy, planks, smoke; _not_ iron bars).
-- `PROJECTILE` — blocks arrows/bolts/thrown items (walls, trunks; _not_ bushes).
-- `COVER_LOW` / `COVER_HIGH` — grants half or full cover.
+- `LOS` — blocks or attenuates sight rays (walls, hedges, canopy, planks, smoke; _not_ iron bars).
+- `PROJECTILE` — blocks or attenuates arrows/bolts/thrown items (walls, trunks, crates; _not_ bushes).
 - `WALKABLE` — valid standing surface (bridges, planks, stairs, upper floors).
 
 ### 2. Continuous Free Movement

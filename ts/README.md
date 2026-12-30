@@ -11,7 +11,7 @@ Build runner: `./ts/build` (sources in `ts/.build/src/`).
 ./ts/build lib      # single package (does NOT emit manifests)
 ```
 
-All `ts/build` output is teed in plain text to `ts/.build/build/dev.log`. Only an unqualified full build writes `www/js/manifest.json` and `www/js/manifest.<hash>.js`.
+All `ts/build` output is teed in plain text to `ts/.build/build/dev.log`. Only an unqualified full build writes `www/hashed/manifest.<hash>.json` and updates the `www/manifest.json` symlink.
 
 ## Workspace Packages
 
@@ -42,15 +42,15 @@ String, array, or `{ "module": "...", "inline": "..." }` (no globs when `inline`
 
 ### `hash`
 
-String, array, or `{ "path": "<glob>", "omit"?: true, "catalog"?: "<path>" }`.
+String, array, or `{ "path": "<glob>", "catalog"?: "<path>" }`.
 
 - Creates relative content-hashed symlinks in `www/hashed/<name>.<hash><ext>`.
 - **Rule:** all hashed sources must live under `/www` so `www/` deploys self-contained to nginx.
-- `omit: true`: server `manifest.json` only (excluded from client `manifest.<hash>.js`).
 - `catalog`: rewrites matching paths in a static file to `hashed/...` URLs and writes the hashed copy to `www/hashed/`.
 
-## Manifests & Runtime URLs
+## Manifest & Runtime URLs
 
-- `www/js/manifest.json`: read by the `-d` dev server to inject stylesheet, `manifest.<hash>.js`, `modulepreload` chunks, and entry script into `index.html`.
-- `www/js/manifest.<hash>.js`: sets `window.footpad.manifest`. Resolve runtime URLs via `assetUrl()` / `jsUrl()` in `ts/client/src/asset.ts`.
-- `/assets/hashed/*` and hashed `/assets/js/*` are served `immutable`.
+- `www/manifest.json`: relative symlink to `hashed/manifest.<hash>.json`, containing `info`, `js`, and `hashed` maps.
+- The `-d` dev server resolves `www/manifest.json` and injects `<link id="footpad-manifest" rel="preload" as="fetch" crossorigin href="...">`, stylesheet, `modulepreload` chunks, and entry script into `<head>`.
+- Call `await initManifest()` at entry startup (`ts/client/src/asset.ts`) on both main thread and Web Worker so `assetUrl()` and `jsUrl()` resolve identical hashed URLs.
+- `/assets/hashed/*` and `/assets/js/*` are served `immutable`.

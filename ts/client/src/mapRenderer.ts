@@ -15,6 +15,10 @@ import { TacticalLayer, type ColliderPart, type MapDef, type PropCatalog, type T
 /**
  * Renders a shared MapDef + PropCatalog into a Babylon.js scene.
  * When a PropArchetype omits renderMesh, falls back to shaded primitives built from its colliders.
+ *
+ * TODO(scalability): Add granular `upsertProp`, `removeProp`, and `setPropTransform` methods
+ * (plus RigLibrary-backed async `renderMesh` instancing) before maps grow large or use .glb props,
+ * so editor prop edits don't dispose and rebuild the entire MapRenderer.
  */
 export class MapRenderer {
   readonly root: TransformNode;

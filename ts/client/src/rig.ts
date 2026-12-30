@@ -45,6 +45,8 @@ export class RigLibrary {
       pending = LoadAssetContainerAsync(url, this.scene, {
         pluginOptions: {
           gltf: {
+            // Note: external textures are normally assigned via AppearanceCatalog / PropCatalog;
+            // if a .glb in /assets/hashed/ embeds relative 'tex/*' URIs, normalize against rootUrl.
             preprocessUrlAsync: async (rawUrl, rootUrl) => {
               if (rootUrl && rawUrl.startsWith(rootUrl)) {
                 const rel = rawUrl.slice(rootUrl.length);
@@ -54,6 +56,9 @@ export class RigLibrary {
             },
           },
         },
+      });
+      pending.catch(() => {
+        if (this.containers.get(url) === pending) this.containers.delete(url);
       });
       this.containers.set(url, pending);
     }

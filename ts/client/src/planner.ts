@@ -8,15 +8,14 @@ import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
+import { simulateManeuver } from 'lib/maneuver';
+import type { MissionState, MovePace, PlannedAction, UnitId } from 'lib/protocol';
+import type { TacticalWorld } from 'lib/world';
 import type { Playback } from './playback';
 import type { Player } from './player';
-import type { MissionState, UnitId } from 'lib/protocol';
-import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
-import type { TacticalWorld } from 'lib/world';
 
 const RING_Y = 0.03;
 const RING_SPIN_RAD_S = 0.55;
-const METERS_PER_AP = 5;
 
 type SelectionListener = (unitId: UnitId | undefined) => void;
 
@@ -35,6 +34,7 @@ export class Planner {
   private readonly renderObs: Observer<Scene>;
   private readonly unsubPlayer: () => void;
   private selectedId?: UnitId;
+  private currentPace: MovePace = 'walk';
   private elapsedS = 0;
   private world?: TacticalWorld;
 
@@ -83,6 +83,14 @@ export class Planner {
 
   setWorld(world: TacticalWorld | undefined): void {
     this.world = world;
+  }
+
+  get pace(): MovePace {
+    return this.currentPace;
+  }
+
+  setPace(pace: MovePace): void {
+    this.currentPace = pace;
   }
 
   get selectedUnitId(): UnitId | undefined {
@@ -174,38 +182,24 @@ export class Planner {
     const unit = mission.units.find((u) => u.id === this.selectedId);
     if (!unit) return;
 
-    const spentAp = mission.plan
-      .filter((a) => a.unitId === unit.id)
-      .reduce((sum, a) => sum + a.apCost, 0);
-    const remainingAp = unit.ap - spentAp;
-    if (remainingAp <= 0) return;
-
-    let origin = unit.position;
-    for (const action of mission.plan) {
-      if (action.unitId === unit.id && action.kind === 'move') origin = action.to;
-    }
-
     const x = Math.round(pick.pickedPoint.x * 100) / 100;
     const z = Math.round(pick.pickedPoint.z * 100) / 100;
     const ground = this.world?.sampleGround(x, z, pick.pickedPoint.y);
     const y = Math.round((ground?.y ?? pick.pickedPoint.y) * 100) / 100;
     const to = { x, y, z };
 
-    let dist = Math.hypot(to.x - origin.x, to.z - origin.z);
-    if (dist < 0.2) return;
+    const action: PlannedAction =
+      this.currentPace === 'walk'
+        ? { unitId: unit.id, kind: 'move', to }
+        : { unitId: unit.id, kind: 'move', to, pace: this.currentPace };
 
-    if (this.world) {
-      const volumes = mission.units.map(unitToVolume);
-      if (!this.world.canStandAt(to, DEFAULT_UNIT_RADIUS, DEFAULT_UNIT_HEIGHT, volumes, unit.id)) return;
-      const path = this.world.findPath(origin, to, DEFAULT_UNIT_RADIUS, DEFAULT_UNIT_HEIGHT);
-      if (!path.reachable) return;
-      dist = path.length;
-    }
+    const sim = simulateManeuver(mission.units, [...mission.plan, action], this.world);
+    if (!sim.ok) return;
 
-    const apCost = Math.min(remainingAp, Math.max(1, Math.ceil(dist / METERS_PER_AP)));
-    this.targetRing.position.set(to.x, to.y + RING_Y, to.z);
+    const dest = sim.finalPositions.get(unit.id) ?? to;
+    this.targetRing.position.set(dest.x, dest.y + RING_Y, dest.z);
     this.targetRing.isVisible = true;
-    this.player.queueAction({ unitId: unit.id, kind: 'move', apCost, to }, !queueOnly);
+    this.player.queueAction(action, !queueOnly);
   }
 }
 

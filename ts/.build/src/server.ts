@@ -1,10 +1,14 @@
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, readlink, rename, stat, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import pc from 'picocolors';
 
+import { jsLogger } from './console.ts';
 import { env } from './env.ts';
+
+const MAX_DEV_BODY_BYTES = 16 * 1024 * 1024;
+const VALID_MAP_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -29,22 +33,32 @@ interface ManifestData {
   hashed?: Record<string, string | { hash?: string }>;
 }
 
-let manifestMtime = 0;
-let manifestData: ManifestData | null = null;
+interface ResolvedManifest {
+  data: ManifestData;
+  url: string;
+}
 
-async function getManifest(): Promise<ManifestData | null> {
-  const manifestPath = join(env.jsOutDir, 'manifest.json');
+let manifestMtime = 0;
+let cachedManifest: ResolvedManifest | null = null;
+let remoteLoggerSnippet: Promise<string> | undefined;
+
+async function getManifest(): Promise<ResolvedManifest | null> {
   try {
-    const info = await stat(manifestPath);
-    if (info.mtimeMs !== manifestMtime) {
-      manifestData = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const info = await stat(env.manifestPath);
+    if (!cachedManifest || info.mtimeMs !== manifestMtime) {
+      const [raw, linkTarget] = await Promise.all([
+        readFile(env.manifestPath, 'utf8'),
+        readlink(env.manifestPath).catch(() => undefined),
+      ]);
+      const rel = linkTarget ? linkTarget.replace(/^\.?\//, '') : 'manifest.json';
+      cachedManifest = { data: JSON.parse(raw), url: `/assets/${rel}` };
       manifestMtime = info.mtimeMs;
     }
   } catch {
-    manifestData = null;
+    cachedManifest = null;
     manifestMtime = 0;
   }
-  return manifestData;
+  return cachedManifest;
 }
 
 function hashedAssetUrl(manifest: ManifestData, path: string): string {
@@ -66,14 +80,16 @@ function jsEntry(manifest: ManifestData, key: string): { url: string; imports: s
 
 async function renderPage(htmlFile: string, cssAsset: string, entryKey: string): Promise<string | null> {
   const indexPath = join(env.htmlOutDir, htmlFile);
-  const [template, manifest] = await Promise.all([readFile(indexPath, 'utf8'), getManifest()]);
-  if (!manifest) return null;
+  const [template, resolved] = await Promise.all([readFile(indexPath, 'utf8'), getManifest()]);
+  if (!resolved) return null;
+  const { data: manifest, url: manifestUrl } = resolved;
   const styleUrl = hashedAssetUrl(manifest, cssAsset);
-  const manifestJs = jsEntry(manifest, 'manifest').url;
   const mainJs = jsEntry(manifest, entryKey);
+  const logScript = env.remoteLog ? await (remoteLoggerSnippet ??= jsLogger()) : undefined;
   const headTags = [
+    `<link id="footpad-manifest" rel="preload" as="fetch" crossorigin href="${manifestUrl}">`,
     `<link rel="stylesheet" href="${styleUrl}">`,
-    `<script src="${manifestJs}"></script>`,
+    ...(logScript ? [`<script>${logScript}</script>`] : []),
     ...mainJs.imports.map(imp => `<link rel="modulepreload" href="/assets/js/${imp}">`),
     `<script type="module" src="${mainJs.url}"></script>`,
   ].join('\n  ');
@@ -87,17 +103,89 @@ const ROUTES: Record<string, { html: string; css: string; entry: string }> = {
   '/editor.html': { html: 'editor.html', css: 'css/editor.css', entry: 'editor.main' },
 };
 
-async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405).end('Method Not Allowed');
-    return;
+function sendJson(res: ServerResponse, code: number, body: unknown): void {
+  const buf = Buffer.from(JSON.stringify(body), 'utf8');
+  res.writeHead(code, {
+    'Content-Type': mime['.json'],
+    'Content-Length': buf.length,
+    'Cache-Control': 'no-cache',
+  });
+  res.end(buf);
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_DEV_BODY_BYTES) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function handleDevMaps(pathname: string, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  if (pathname === '/dev/maps' && req.method === 'GET') {
+    const entries = await readdir(env.mapsDir).catch(() => [] as string[]);
+    const maps = entries
+      .filter(f => f.endsWith('.json') && f !== 'props.json')
+      .map(f => f.slice(0, -5))
+      .sort();
+    sendJson(res, 200, { maps });
+    return true;
   }
 
+  if (pathname.startsWith('/dev/maps/') && req.method === 'PUT') {
+    const id = pathname.slice('/dev/maps/'.length);
+    if (!VALID_MAP_ID.test(id) || id === 'props') {
+      sendJson(res, 400, { error: 'Invalid map id' });
+      return true;
+    }
+    try {
+      const parsed = JSON.parse(await readBody(req));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        sendJson(res, 400, { error: 'Map payload must be a JSON object' });
+        return true;
+      }
+      parsed.id = id;
+      await mkdir(env.mapsDir, { recursive: true });
+      const target = join(env.mapsDir, `${id}.json`);
+      const tmp = `${target}.tmp`;
+      await writeFile(tmp, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
+      await rename(tmp, target);
+      env.log(`Saved '${pc.cyan(`www/maps/${id}.json`)}'`, 'web');
+      sendJson(res, 200, { ok: true, id });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid JSON' });
+    }
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   let pathname: string;
   try {
     pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
   } catch {
     res.writeHead(400).end('Bad Request');
+    return;
+  }
+
+  if (pathname === '/dev/maps' || pathname.startsWith('/dev/maps/')) {
+    if (await handleDevMaps(pathname, req, res)) return;
+  }
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405).end('Method Not Allowed');
     return;
   }
 
@@ -124,6 +212,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  if (pathname === '/favicon.ico') {
+    res.writeHead(204).end();
+    return;
+  }
+
   if (!pathname.startsWith('/assets/')) {
     res.writeHead(404).end('Not Found');
     return;
@@ -142,8 +235,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(404).end('Not Found');
       return;
     }
-    const immutable =
-      rel.startsWith('hashed/') || (rel.startsWith('js/') && rel !== 'js/manifest.json');
+    const immutable = rel.startsWith('hashed/') || rel.startsWith('js/');
     res.writeHead(200, {
       'Content-Type': mime[extname(filePath)] ?? 'application/octet-stream',
       'Content-Length': info.size,
@@ -162,10 +254,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 
 export function startDevServer(): void {
   if (!env.dev) return;
+  const host = process.env.HOST || '127.0.0.1';
   const port = typeof env.dev === 'string' ? Number(env.dev) : Number(process.env.PORT) || 8000;
   createServer((req, res) => {
     handleRequest(req, res);
-  }).listen(port, () => {
-    env.log(`Listening on ${pc.cyan(`http://localhost:${port}`)}`, 'web');
+  }).listen(port, host, () => {
+    env.log(`Listening on ${pc.cyan(`http://${host}:${port}`)}`, 'web');
   });
 }

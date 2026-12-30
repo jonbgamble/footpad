@@ -1,4 +1,5 @@
 import '@babylonjs/core/Culling/ray';
+import { initManifest } from 'client/asset';
 import { createBoardScene } from 'client/camera';
 import { createMapEditorMode, type EditorMode } from './mapMode';
 
@@ -54,10 +55,12 @@ function renderTabs(): void {
   }
 }
 
-selectMode(modes[0]!).catch((err) => {
-  docStatusEl.textContent = 'Boot error';
-  console.error('Failed to mount editor mode:', err);
-});
+initManifest()
+  .then(() => selectMode(modes[0]!))
+  .catch((err) => {
+    docStatusEl.textContent = 'Boot error';
+    console.error('Failed to mount editor mode:', err);
+  });
 
 window.addEventListener('beforeunload', () => {
   unmountMode?.();

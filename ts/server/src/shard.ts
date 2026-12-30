@@ -1,3 +1,4 @@
+import { simulateManeuver } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
 import type {
   ClientMessage,
@@ -13,16 +14,25 @@ import type {
   TavernPosting,
   UnitState,
 } from 'lib/protocol';
-import {
-  createTacticalWorld,
-  DEFAULT_UNIT_HEIGHT,
-  DEFAULT_UNIT_RADIUS,
-  unitToVolume,
-} from 'lib/tacticalWorld';
+import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
 export type ResolvedMap = { map: MapDef; catalog: PropCatalog };
 export type MapResolver = (jobId?: string) => ResolvedMap | undefined | Promise<ResolvedMap | undefined>;
+
+type InterruptStep = Extract<PlaybackStep, { kind: 'interrupt' }>;
+export type InterruptPayload = Omit<InterruptStep, 'kind' | 'promptId'>;
+
+export interface ShardConfig {
+  resolveMap?: MapResolver;
+  createUnits?: (ownerId: PlayerId, map?: MapDef) => UnitState[];
+  createSafehouse?: (ownerId: PlayerId) => SafehouseState;
+  evaluateInterrupt?: (
+    session: MissionSession,
+    unit: UnitState,
+    action: PlannedAction,
+  ) => InterruptPayload | undefined;
+}
 
 export interface ShardPeer {
   readonly playerId: PlayerId;
@@ -36,8 +46,6 @@ export interface MissionSession {
   deferredActions: PlannedAction[];
 }
 
-type InterruptStep = Extract<PlaybackStep, { kind: 'interrupt' }>;
-
 /**
  * Transport-agnostic shard server core.
  * Runs inside a browser Web Worker for single-player or a Node WebSocket server for multiplayer.
@@ -49,12 +57,12 @@ export class ShardServer {
   private readonly tavernPostings = new Map<string, TavernPosting>();
   private nextId = 1;
 
-  constructor(private readonly resolveMap?: MapResolver) {}
+  constructor(private readonly config: ShardConfig = {}) {}
 
   connect(peer: ShardPeer): void {
     this.peers.set(peer.playerId, peer);
     if (!this.safehouses.has(peer.playerId)) {
-      this.safehouses.set(peer.playerId, this.createInitialSafehouse());
+      this.safehouses.set(peer.playerId, this.createInitialSafehouse(peer.playerId));
     }
     peer.send({ type: 'ready', playerId: peer.playerId });
   }
@@ -103,14 +111,12 @@ export class ShardServer {
     for (const id of recipients) this.send(id, msg);
   }
 
-  // --- Responsibility 1: Mission state & outcomes ---
-
   protected async handleMissionStart(playerId: PlayerId, jobId?: string): Promise<void> {
     const id = `m${this.nextId++}`;
-    const resolved = await this.resolveMap?.(jobId);
+    const resolved = await this.config.resolveMap?.(jobId);
     if (!this.peers.has(playerId)) return;
     const world = resolved ? createTacticalWorld(resolved.map, resolved.catalog) : undefined;
-    const units = this.createStarterSquad(playerId);
+    const units = this.config.createUnits ? this.config.createUnits(playerId, resolved?.map) : [];
     if (world) {
       for (const u of units) {
         const g = world.sampleGround(u.position.x, u.position.z, u.position.y);
@@ -128,6 +134,11 @@ export class ShardServer {
     this.send(playerId, { type: 'mission.state', state });
   }
 
+  /**
+   * MULTIPLAYER NOTE: Currently replaces the single-player plan wholesale.
+   * When multiplayer lands, merge per-owner sub-plans (`plan` entries keyed by `unit.ownerId`)
+   * and require all `session.participants` to ready-up before `handleMissionCommitPlan` executes.
+   */
   protected handleMissionUpdatePlan(playerId: PlayerId, missionId: MissionId, plan: PlannedAction[]): void {
     const session = this.requireMission(playerId, missionId);
     if (!session) return;
@@ -180,8 +191,8 @@ export class ShardServer {
   }
 
   /**
-   * Resolves a list of planned actions into playback steps.
-   * Extend incrementally with pathfinding, LOS, fog of war, and AI environment turns.
+   * Resolves planned actions sequentially using shared maneuver simulation,
+   * checking for interrupts (patrol LOS, traps, ripostes) after each resolved action.
    */
   protected resolveActions(
     session: MissionSession,
@@ -193,36 +204,33 @@ export class ShardServer {
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i]!;
       const unit = byId.get(action.unitId);
-      if (!unit || unit.ap < action.apCost) continue;
+      if (!unit) continue;
 
-      if (action.kind === 'move') {
-        if (session.world) {
-          const path = session.world.findPath(
-            unit.position,
-            action.to,
-            DEFAULT_UNIT_RADIUS,
-            DEFAULT_UNIT_HEIGHT,
-          );
-          if (!path.reachable || path.points.length < 2) continue;
-          unit.ap -= action.apCost;
-          for (let p = 1; p < path.points.length; p++) {
-            steps.push({ kind: 'move', unitId: unit.id, from: { ...path.points[p - 1]! }, to: { ...path.points[p]! } });
-          }
-          unit.position = { ...path.points[path.points.length - 1]! };
-        } else {
-          unit.ap -= action.apCost;
-          const from = { ...unit.position };
-          unit.position = { ...action.to };
-          steps.push({ kind: 'move', unitId: unit.id, from, to: { ...action.to } });
+      const sim = simulateManeuver(session.state.units, [action], session.world);
+      if (!sim.ok || sim.resolved.length === 0) continue;
+
+      const resolved = sim.resolved[0]!;
+      unit.ap -= resolved.apCost;
+
+      if (resolved.kind === 'move') {
+        for (let p = 1; p < resolved.points.length; p++) {
+          steps.push({
+            kind: 'move',
+            unitId: unit.id,
+            from: { ...resolved.points[p - 1]! },
+            to: { ...resolved.points[p]! },
+            pace: resolved.pace,
+          });
         }
+        unit.position = { ...resolved.points[resolved.points.length - 1]! };
+        unit.facing = resolved.facing;
       } else {
-        unit.ap -= action.apCost;
         steps.push({
           kind: 'ability',
           unitId: unit.id,
-          abilityId: action.abilityId,
-          target: action.target,
-          targetUnitId: action.targetUnitId,
+          abilityId: resolved.action.abilityId,
+          target: resolved.action.target,
+          targetUnitId: resolved.action.targetUnitId,
         });
       }
 
@@ -237,38 +245,27 @@ export class ShardServer {
   }
 
   /**
-   * Interrupt evaluation hook called after each resolved step.
-   * Replace stub logic with patrol detection, overwatch, traps, etc.
+   * Interrupt evaluation hook called after each resolved action.
+   * Movement pace (`action.pace`: 'sneak' vs 'sprint') will govern detection sensitivity
+   * and whether the spotted footpad or spotting guard acts first.
    */
-  protected checkInterrupt(_session: MissionSession, unit: UnitState, action: PlannedAction): InterruptStep | undefined {
-    if (action.kind === 'ability' && action.abilityId === 'trigger-interrupt') {
-      return {
-        kind: 'interrupt',
-        promptId: `int${this.nextId++}`,
-        unitId: unit.id,
-        reason: 'Guard patrol spotted squad',
-        bonusAp: 2,
-      };
-    }
-    return undefined;
+  protected checkInterrupt(
+    session: MissionSession,
+    unit: UnitState,
+    action: PlannedAction,
+  ): InterruptStep | undefined {
+    const hit = this.config.evaluateInterrupt?.(session, unit, action);
+    if (!hit) return undefined;
+    return {
+      kind: 'interrupt',
+      promptId: `int${this.nextId++}`,
+      ...hit,
+    };
   }
 
   private validateActions(session: MissionSession, playerId: PlayerId, actions: PlannedAction[]): string | undefined {
-    const byId = new Map(session.state.units.map((u) => [u.id, u]));
-    const volumes = session.world ? session.state.units.map(unitToVolume) : undefined;
-    for (const action of actions) {
-      const unit = byId.get(action.unitId);
-      if (!unit || unit.ownerId !== playerId) return `Invalid unit ${action.unitId}`;
-      if (!Number.isFinite(action.apCost) || action.apCost <= 0) return `Invalid AP cost for ${action.unitId}`;
-      if (
-        action.kind === 'move' &&
-        session.world &&
-        !session.world.canStandAt(action.to, DEFAULT_UNIT_RADIUS, DEFAULT_UNIT_HEIGHT, volumes, unit.id)
-      ) {
-        return `Blocked destination for ${action.unitId}`;
-      }
-    }
-    return undefined;
+    const sim = simulateManeuver(session.state.units, actions, session.world, { ownerId: playerId });
+    return sim.ok ? undefined : sim.error;
   }
 
   private runPlayback(session: MissionSession, actions: PlannedAction[]): void {
@@ -288,6 +285,9 @@ export class ShardServer {
       if (unit) unit.ap += interruptedAt.step.bonusAp;
     } else {
       session.deferredActions = [];
+      // TURN STRUCTURE NOTE: Refilling AP after each maneuver is a temporary sandbox shortcut.
+      // Once `mission.endTurn` and environment turns land, keep remaining AP across maneuvers
+      // within a player turn and only refill AP when the environment turn finishes.
       for (const unit of session.state.units) unit.ap = unit.maxAp;
       session.state.phase = 'planning';
     }
@@ -307,17 +307,8 @@ export class ShardServer {
     return session;
   }
 
-  private createStarterSquad(ownerId: PlayerId): UnitState[] {
-    return [
-      { id: 'u1', name: 'Minstrel', ownerId, position: { x: -3, y: 0, z: 0 }, ap: 6, maxAp: 6 },
-      { id: 'u2', name: 'Renegade', ownerId, position: { x: 3, y: 0, z: 0 }, ap: 6, maxAp: 6 },
-    ];
-  }
-
-  // --- Responsibility 2: Safehouse outcomes ---
-
   protected handleSafehouse(playerId: PlayerId, command: SafehouseCommand): void {
-    const state = this.safehouses.get(playerId) ?? this.createInitialSafehouse();
+    const state = this.safehouses.get(playerId) ?? this.createInitialSafehouse(playerId);
     this.safehouses.set(playerId, state);
 
     switch (command.kind) {
@@ -340,14 +331,9 @@ export class ShardServer {
     this.send(playerId, { type: 'safehouse.state', state });
   }
 
-  private createInitialSafehouse(): SafehouseState {
-    return {
-      jobs: [{ id: 'job-convoy', contactId: 'peasant-guild', title: "Hijack the Duke's Convoy" }],
-      reputation: { 'peasant-guild': 0 },
-    };
+  private createInitialSafehouse(playerId: PlayerId): SafehouseState {
+    return this.config.createSafehouse?.(playerId) ?? { jobs: [], reputation: {} };
   }
-
-  // --- Responsibility 3: Tavern matchmaking & player communication ---
 
   protected handleTavern(playerId: PlayerId, command: TavernCommand): void {
     switch (command.kind) {

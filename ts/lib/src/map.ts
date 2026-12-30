@@ -1,4 +1,4 @@
-import type { Vec3 } from './protocol';
+import type { Vec3 } from './protocol.ts';
 
 // Bitmask controlling how a tactical collider interacts with gameplay queries.
 export const TacticalLayer = {
@@ -6,13 +6,13 @@ export const TacticalLayer = {
   MOVE: 1 << 0,
   LOS: 1 << 1,
   PROJECTILE: 1 << 2,
-  COVER_LOW: 1 << 3,
-  COVER_HIGH: 1 << 4,
-  WALKABLE: 1 << 5,
+  WALKABLE: 1 << 3,
 } as const;
 
 export type SurfaceKind = 'dirt' | 'grass' | 'stone' | 'wood' | 'mud' | 'water';
 
+// Note: 'box' is primarily for graybox prototyping and volume bounds; realized props
+// should prefer upright 'cylinder' or decimated 'mesh' (COL_*) colliders.
 export type ColliderShape =
   | { kind: 'box'; center: Vec3; halfExtents: Vec3 }
   | { kind: 'cylinder'; base: Vec3; radius: number; height: number }
@@ -22,6 +22,8 @@ export interface ColliderPart {
   shape: ColliderShape;
   // Bitmask of TacticalLayer flags.
   layers: number;
+  // Opacity / projectile-blocking factor in (0, 1]; defaults to 1 (fully solid/opaque).
+  solidity?: number;
   surface?: SurfaceKind;
 }
 
@@ -72,9 +74,12 @@ export type TerrainDef =
 
 export type ZoneKind = 'deploy' | 'extract' | 'restricted' | 'shadow' | 'light' | 'trigger';
 
+// PARKED FOR ENCOUNTER EDITOR: zones & waypoints are queried by TacticalWorld,
+// while interactive authoring will live in a future encounter/mission editor mode.
 export type ZoneShape =
   | { kind: 'box'; min: Vec3; max: Vec3 }
   | { kind: 'cylinder'; base: Vec3; radius: number; height: number }
+  // 'polygon' is supported by TacticalWorld.zonesAt; editor authoring deferred.
   | { kind: 'polygon'; points: Array<{ x: number; z: number }>; minY: number; maxY: number };
 
 export interface ZoneDef {
@@ -84,7 +89,7 @@ export interface ZoneDef {
   tags?: string[];
 }
 
-// Reusable local-space segment that can be stamped into a MapDef by hand or procedurally.
+// PARKED: Reusable local-space segment for future procedural job assembly.
 export interface MapPrefabDef {
   id: string;
   props: PropInstance[];
@@ -113,8 +118,6 @@ const LAYER_FLAGS: Record<string, number> = {
   move: TacticalLayer.MOVE,
   los: TacticalLayer.LOS,
   projectile: TacticalLayer.PROJECTILE,
-  coverLow: TacticalLayer.COVER_LOW,
-  coverHigh: TacticalLayer.COVER_HIGH,
   walkable: TacticalLayer.WALKABLE,
 };
 
@@ -137,15 +140,29 @@ export function parsePropCatalog(raw: unknown): PropCatalog {
   const out: PropCatalog = {};
   for (const [key, value] of Object.entries(raw)) {
     if (!value || typeof value !== 'object') throw new Error(`Invalid prop archetype "${key}"`);
-    const entry = value as { id?: string; renderMesh?: string; colliders?: Array<Omit<ColliderPart, 'layers'> & { layers: number | string[] }> };
+    const entry = value as {
+      id?: string;
+      renderMesh?: string;
+      colliders?: Array<Omit<ColliderPart, 'layers'> & { layers: number | string[] }>;
+    };
     if (!Array.isArray(entry.colliders)) throw new Error(`Prop "${key}" missing colliders array`);
     out[key] = {
       id: entry.id ?? key,
       ...(entry.renderMesh ? { renderMesh: entry.renderMesh } : {}),
-      colliders: entry.colliders.map((c) => ({ ...c, layers: parseLayers(c.layers) })),
+      colliders: entry.colliders.map((c) => ({
+        ...c,
+        layers: parseLayers(c.layers),
+        ...(c.solidity !== undefined ? { solidity: Math.max(0, Math.min(1, Number(c.solidity))) } : {}),
+      })),
     };
   }
   return out;
+}
+
+function isVec3(v: unknown): v is Vec3 {
+  if (!v || typeof v !== 'object') return false;
+  const p = v as Record<string, unknown>;
+  return Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 }
 
 export function parseMapDef(raw: unknown): MapDef {
@@ -153,8 +170,59 @@ export function parseMapDef(raw: unknown): MapDef {
     throw new Error('Map JSON must be an object');
   }
   const m = raw as Partial<MapDef>;
-  if (typeof m.id !== 'string' || !m.bounds || !m.terrain || !Array.isArray(m.props) || !Array.isArray(m.zones)) {
+  if (
+    typeof m.id !== 'string' ||
+    !m.id.trim() ||
+    !m.bounds ||
+    !isVec3(m.bounds.min) ||
+    !isVec3(m.bounds.max) ||
+    !m.terrain ||
+    !Array.isArray(m.props) ||
+    !Array.isArray(m.zones)
+  ) {
     throw new Error('Invalid MapDef JSON: missing required fields (id, bounds, terrain, props, zones)');
   }
-  return m as MapDef;
+  if (
+    m.bounds.min.x > m.bounds.max.x ||
+    m.bounds.min.y > m.bounds.max.y ||
+    m.bounds.min.z > m.bounds.max.z
+  ) {
+    throw new Error(`Invalid MapDef "${m.id}": bounds.min exceeds bounds.max`);
+  }
+
+  let terrain: TerrainDef;
+  if (m.terrain.kind === 'flat') {
+    if (!(m.terrain.width > 0) || !(m.terrain.depth > 0)) {
+      throw new Error(`Invalid flat terrain dimensions in "${m.id}"`);
+    }
+    terrain = { ...m.terrain };
+  } else if (m.terrain.kind === 'heightfield') {
+    const { cols, rows, cellSize, originX, originZ, heights } = m.terrain;
+    if (
+      !Number.isInteger(cols) ||
+      cols < 2 ||
+      !Number.isInteger(rows) ||
+      rows < 2 ||
+      !(cellSize > 0) ||
+      !Number.isFinite(originX) ||
+      !Number.isFinite(originZ) ||
+      !heights ||
+      heights.length !== cols * rows
+    ) {
+      throw new Error(`Invalid heightfield terrain in "${m.id}"`);
+    }
+    terrain = { ...m.terrain, heights: new Float32Array(heights) };
+  } else {
+    throw new Error(`Unknown terrain kind in "${m.id}"`);
+  }
+
+  return {
+    id: m.id,
+    version: typeof m.version === 'number' && Number.isFinite(m.version) ? m.version : 1,
+    bounds: { min: { ...m.bounds.min }, max: { ...m.bounds.max } },
+    terrain,
+    props: m.props,
+    zones: m.zones,
+    ...(m.waypoints ? { waypoints: m.waypoints } : {}),
+  };
 }

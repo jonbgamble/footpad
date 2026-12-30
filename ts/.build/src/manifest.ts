@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import pc from 'picocolors';
 
 import { shallowSort, isContained } from './algo.ts';
-import { jsLogger } from './console.ts';
 import { env } from './env.ts';
 import { getHash } from './parse.ts';
 
@@ -15,7 +14,7 @@ const manifest = {
 };
 let writeTimer: NodeJS.Timeout;
 
-type SplitAsset = { hash?: string; path?: string; imports?: string[]; inline?: string; omit?: boolean };
+type SplitAsset = { hash?: string; path?: string; imports?: string[]; inline?: string };
 
 export type Manifest = Record<string, SplitAsset>;
 export type ManifestUpdate = Partial<Omit<typeof manifest, 'dirty'>>;
@@ -53,48 +52,28 @@ async function writeManifest() {
     commit = cps.execSync('git rev-parse -q HEAD', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {}
 
-  const clientJs: string[] = [
-    'if (!window.footpad) window.footpad={};',
-    'const s=window.footpad;',
-    's.info={};',
-    `s.info.commit='${commit}';`,
-    `s.debug=${!env.prod};`,
-  ];
-  if (env.remoteLog) clientJs.push(await jsLogger());
-
-  const pairLine = ([name, info]: [string, SplitAsset]) => `'${name.replaceAll("'", "\\'")}':'${info.hash}'`;
-  const jsLines = Object.entries(manifest.js)
-    .filter(([name]) => !/lib\.[A-Z0-9]{8}/.test(name))
-    .map(pairLine)
-    .join(',');
-  const hashedLines = Object.entries(manifest.hashed)
-    .filter(([, { omit }]) => !omit)
-    .map(([name, { hash }]) => pairLine([name, { hash }]))
-    .join(',');
-  clientJs.push(`s.manifest={\njs:{${jsLines}},\nhashed:{${hashedLines}}\n};`);
-
-  const hashable = clientJs.join('\n');
-  const hash = getHash(hashable);
-
-  const clientManifest = hashable + `\ns.info.date='${new Date().toISOString().split('.')[0] + '+00:00'}';\n`;
-  const serverManifest = JSON.stringify(
+  const payload = JSON.stringify(
     {
-      js: compactManifest({ manifest: { hash }, ...manifest.js }),
+      info: { commit, debug: !env.prod },
+      js: compactManifest(manifest.js),
       hashed: compactManifest(manifest.hashed),
     },
     null,
     env.prod ? undefined : 2,
   );
-  const manifestPath = join(env.jsOutDir, 'manifest.json');
-  const manifestTmp = join(env.jsOutDir, 'manifest.json.tmp');
-  await Promise.all([
-    fs.promises.writeFile(join(env.jsOutDir, `manifest.${hash}.js`), clientManifest),
-    fs.promises.writeFile(manifestTmp, serverManifest).then(() => fs.promises.rename(manifestTmp, manifestPath)),
-  ]);
+  const hash = getHash(payload);
+  const hashedFile = `manifest.${hash}.json`;
+  const tmpLink = `${env.manifestPath}.tmp`;
+
+  await fs.promises.mkdir(env.hashOutDir, { recursive: true });
+  await fs.promises.writeFile(join(env.hashOutDir, hashedFile), payload);
+  await fs.promises.rm(tmpLink, { force: true });
+  await fs.promises.symlink(join('hashed', hashedFile), tmpLink);
+  await fs.promises.rename(tmpLink, env.manifestPath);
+
   manifest.dirty = false;
-  const serverHash = getHash(serverManifest);
   env.log(
-    `'${pc.cyan(`www/js/manifest.${hash}.js`)}', '${pc.cyan(`www/js/manifest.json`)}' ${pc.gray(serverHash)}`,
+    `'${pc.cyan('www/manifest.json')}' -> '${pc.cyan(`www/hashed/${hashedFile}`)}'`,
     'manifest',
   );
 }

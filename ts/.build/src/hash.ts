@@ -11,23 +11,20 @@ import { makeTask } from './task.ts';
 export async function hash(): Promise<void> {
   if (!env.begin('hash')) return;
   const hashed: Manifest = {};
-  const withClient: { globs: string[] } = { globs: [] };
-  const serverOnly: { globs: string[] } = { globs: [] };
-  const hashRuns: { globs: string[]; omit: boolean; catalog?: string; pkg?: Package }[] = [];
+  const sharedGlobs: string[] = [];
+  const hashRuns: { globs: string[]; catalog?: string; pkg?: Package }[] = [];
 
-  for (const [pkg, { path, catalog, omit }] of env.tasks('hash')) {
-    if (catalog) hashRuns.push({ globs: [path], catalog, pkg, omit: omit ?? true });
-    else if (omit) serverOnly.globs.push(path);
-    else withClient.globs.push(path);
+  for (const [pkg, { path, catalog }] of env.tasks('hash')) {
+    if (catalog) hashRuns.push({ globs: [path], catalog, pkg });
+    else sharedGlobs.push(path);
     hashLog(path, '', pkg?.name);
   }
-  if (withClient.globs.length) hashRuns.push({ globs: withClient.globs, omit: false });
-  if (serverOnly.globs.length) hashRuns.push({ globs: serverOnly.globs, omit: true });
+  if (sharedGlobs.length) hashRuns.push({ globs: sharedGlobs });
 
   await fs.promises.mkdir(env.hashOutDir, { recursive: true }).catch(() => {});
   const symlinkHashes = await symlinkTargetHashes();
   await Promise.all(
-    hashRuns.map(({ globs, catalog, omit, pkg }) =>
+    hashRuns.map(({ globs, catalog, pkg }) =>
       makeTask({
         pkg,
         ctx: 'hash',
@@ -43,7 +40,7 @@ export async function hash(): Promise<void> {
                 symlinkHashes[name] && !(await isLinkStale(hashedBasename(name, symlinkHashes[name])))
                   ? symlinkHashes[name]
                   : await hashAndLink(name);
-              hashed[name] = omit ? { hash, omit } : { hash };
+              hashed[name] = { hash };
               if (shouldLog) hashLog(src, hashedBasename(name, hash), pkg?.name);
             }),
           );
