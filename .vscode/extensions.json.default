@@ -1,0 +1,4 @@
+{
+  // strip ".default" and rename this "extensions.json" for workspace dprint configuration
+  "recommendations": ["dprint.dprint", "oxc.oxc-vscode"]
+}

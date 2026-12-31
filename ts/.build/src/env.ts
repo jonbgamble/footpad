@@ -1,9 +1,26 @@
 import fs from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import ps from 'node:process';
-import pc from 'picocolors';
 
 import { definedUnique, isEquivalent } from './algo.ts';
+
+const sgr = (open: number, close: number) => (s: string) => `\x1b[${open}m${s}\x1b[${close}m`;
+
+export const c = {
+  bold: sgr(1, 22),
+  dim: sgr(2, 22),
+  red: sgr(31, 39),
+  green: sgr(32, 39),
+  yellow: sgr(33, 39),
+  blue: sgr(34, 39),
+  magenta: sgr(35, 39),
+  cyan: sgr(36, 39),
+  gray: sgr(90, 39),
+  redBright: sgr(91, 39),
+  yellowBright: sgr(93, 39),
+};
+
+const colorSupported = Boolean(ps.stdout.isTTY) && !ps.env.NO_COLOR && ps.env.TERM !== 'dumb';
 
 export interface Package {
   root: string; // absolute path to package.json parentdir
@@ -51,10 +68,9 @@ export const env = new (class {
   logTime = true;
   logCtx = true;
   noColor = false;
-  logSep = ` ${pc.dim('⏵')} `;
+  logSep = ` ${c.dim('-')} `;
   remoteLog: string | boolean = false;
   startTime?: number;
-  private logReady = false;
 
   packages: Map<string, Package> = new Map();
   workspaceDeps: Map<string, string[]> = new Map();
@@ -92,7 +108,6 @@ export const env = new (class {
   initLog(): void {
     fs.mkdirSync(this.buildTempDir, { recursive: true });
     fs.writeFileSync(this.logFile, '');
-    this.logReady = true;
   }
 
   log(d: any, ctx = 'build'): void {
@@ -103,20 +118,14 @@ export const env = new (class {
       : JSON.stringify(d);
 
     const prefix = (
-      (this.logTime ? `${pc.gray(prettyTime())} ` : '') + (ctx && this.logCtx ? colorForCtx(ctx)(ctx) : '')
+      (this.logTime ? `${c.gray(prettyTime())} ` : '') + (ctx && this.logCtx ? colorForCtx(ctx)(ctx) : '')
     ).trim();
     const lines = trimLines(text).map(line => `${prefix}${prefix ? this.logSep : ''}${line}`);
     for (const line of lines) {
-      console.log(pc.isColorSupported ? line : stripEscapes(line));
+      console.log(colorSupported && !this.noColor ? line : stripEscapes(line));
     }
-    if (this.logReady && lines.length) {
-      const plain = lines.map(stripEscapes).join('\n') + '\n';
-      try {
-        fs.appendFileSync(this.logFile, plain);
-      } catch {
-        fs.mkdirSync(this.buildTempDir, { recursive: true });
-        fs.appendFileSync(this.logFile, plain);
-      }
+    if (lines.length) {
+      fs.appendFile(this.logFile, lines.map(stripEscapes).join('\n') + '\n', () => {});
     }
   }
 
@@ -136,7 +145,7 @@ export const env = new (class {
   setStatus(ctx: Context, code: number | undefined): void {
     if (code !== undefined && code !== this.status[ctx]) {
       this.log(
-        `${code === 0 ? 'Done' : pc.red('Failed')}${this.watch ? this.logSep + pc.gray('Watching…') : ''}`,
+        `${code === 0 ? 'Done' : c.red('Failed')}${this.watch ? this.logSep + c.gray('Watching…') : ''}`,
         ctx,
       );
     }
@@ -148,8 +157,8 @@ export const env = new (class {
   checkBuildOk(): void {
     if (!this.buildOk()) return;
     if (this.startTime) {
-      const doneMsg = `Done in ${pc.green(String(((Date.now() - this.startTime) / 1000).toFixed(3)) + 's')}`;
-      this.log(doneMsg + (this.stdin ? `. Press ${pc.gray('<space>')} to trigger clean rebuild` : ''));
+      const doneMsg = `Done in ${c.green(String(((Date.now() - this.startTime) / 1000).toFixed(3)) + 's')}`;
+      this.log(doneMsg + (this.stdin ? `. Press ${c.gray('<space>')} to trigger clean rebuild` : ''));
     }
     this.onSuccess.forEach(yay => yay());
     this.startTime = undefined;
@@ -185,22 +194,22 @@ export const trimLines = (s: string): string[] => s.split(/[\n\r\f]+/).filter(x 
 export type Context = 'tsc' | 'esbuild' | 'sync' | 'hash' | 'web' | 'dev';
 
 const contextColors: Record<string, (text: string) => string> = {
-  build: pc.green,
-  tsc: pc.yellow,
-  esbuild: x => pc.bold(pc.blue(x)),
-  sync: pc.cyan,
-  hash: pc.blue,
-  web: x => pc.bold(pc.magenta(x)),
-  dev: pc.magenta,
-  pnpm: x => pc.bold(pc.gray(x)),
+  build: c.green,
+  tsc: c.yellow,
+  esbuild: x => c.bold(c.blue(x)),
+  sync: c.cyan,
+  hash: c.blue,
+  web: x => c.bold(c.magenta(x)),
+  dev: c.magenta,
+  pnpm: x => c.bold(c.gray(x)),
 };
 
 function colorForCtx(ctx: string): (text: string) => string {
   return contextColors[ctx] ?? (x => x);
 }
 
-export const errorMark: string = pc.red('✘ ') + pc.redBright('[ERROR]');
-export const warnMark: string = pc.yellow('⚠ ') + pc.yellowBright('[WARNING]');
+export const errorMark: string = c.red('✘ ') + c.redBright('[ERROR]');
+export const warnMark: string = c.yellow('⚠ ') + c.yellowBright('[WARNING]');
 
 const timeFormatter = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',

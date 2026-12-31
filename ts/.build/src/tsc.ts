@@ -3,9 +3,8 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import pc from 'picocolors';
 
-import { env, errorMark, warnMark } from './env.ts';
+import { c, env, errorMark, warnMark } from './env.ts';
 
 let tscPs: ChildProcess | undefined;
 
@@ -33,7 +32,7 @@ export async function tsc(): Promise<void> {
     JSON.stringify({ files: [], references: buildPaths.map(path => ({ path })) }),
   );
   env.log(
-    `Type checking ${pc.gray('tsc --build')} '${pc.cyan(configFile)}' ${pc.gray(args.slice(3).join(' '))}`,
+    `Type checking ${c.gray('tsc --build')} '${c.cyan(configFile)}' ${c.gray(args.slice(3).join(' '))}`,
     'tsc',
   );
 
@@ -110,8 +109,8 @@ function tscLog({ code, text, file, line, col, warning }: Diagnostic): void {
   const prelude = `${warning ? warnMark : errorMark} ts${code} `;
   let loc = '';
   if (file) {
-    loc = `${pc.gray('in')} '${pc.cyan(relative(env.tsDir, resolve(env.rootDir, file)))}`;
-    if (line !== undefined) loc += pc.gray(`:${line}:${col}`);
+    loc = `${c.gray('in')} '${c.cyan(relative(env.tsDir, resolve(env.rootDir, file)))}`;
+    if (line !== undefined) loc += c.gray(`:${line}:${col}`);
     loc += `' - `;
   }
   env.log(`${prelude}${loc}${text}`, 'tsc');

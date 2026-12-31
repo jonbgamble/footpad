@@ -1,9 +1,3 @@
-## Lore
-
-Footpad takes plade in a medieval era universe. The player starts out as a ne'er do well son/daughter of a rich and powerful lord. Their mother was taken by the plague a few years back and the time since has seen the player sink into the shady underworld with some unsavory friends and even less savory hobbies. Basically, they've become a criminal. But with a good heart.
-
-The game begins after a period where the father, part of a corrupt system of lords that keeps peasants downtrodden, has gone missing for a spell. While he's gone/missing, you pretty much have the run of the castle and buildings within its walls. These are not typically locations in the tactical layer, but a few carry skin deep 3d representations and can be "zoomed to" as part of a "click to navigate menu system" in the strategic layer (in tech docs just referred to as base or safehouse). This gameified menu system describes the period of gameplay between tactical missions.
-
 ## Notable base locations/menus:
 
 Here we describe rooms in the castle. Tentatively navigable by clicking a corresponding rectangular icon button (there are 4-5 of them) superimposed at top right of the base canvas. Later we can replace with a zoomed out castle view, hollowed so you can see the important rooms. You click the exact room you want and the camera zooms you there.

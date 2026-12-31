@@ -1,11 +1,10 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { chdir } from 'node:process';
-import pc from 'picocolors';
 
 import { definedUnique } from './algo.ts';
 import { clean } from './clean.ts';
-import { env, errorMark } from './env.ts';
+import { c, env, errorMark } from './env.ts';
 import { esbuild, stopEsbuild } from './esbuild.ts';
 import { hash } from './hash.ts';
 import { stopManifest, updateManifest } from './manifest.ts';
@@ -29,26 +28,26 @@ export async function build(pkgs: string[]): Promise<void> {
           'pnpm',
         );
       }
-      if (!pkgs.length) env.log(`Parsing packages in '${pc.cyan(env.tsDir)}'`);
+      if (!pkgs.length) env.log(`Parsing packages in '${c.cyan(env.tsDir)}'`);
 
       await Promise.allSettled([parsePackages(), fs.promises.mkdir(env.buildTempDir, { recursive: true })]);
 
       pkgs
         .filter(x => !env.packages.has(x))
-        .forEach(x => env.exit(`${errorMark} - unknown package '${pc.magenta(x)}'`));
+        .forEach(x => env.exit(`${errorMark} - unknown package '${c.magenta(x)}'`));
 
       env.building = pkgs.length === 0
         ? [...env.packages.values()]
         : definedUnique(pkgs.flatMap(p => env.deps(p)));
 
-      if (pkgs.length) env.log(`Building ${pc.gray(env.building.map(x => x.name).join(', '))}`);
+      if (pkgs.length) env.log(`Building ${c.gray(env.building.map(x => x.name).join(', '))}`);
     } finally {
       monitor(pkgs);
     }
     await Promise.all([sync().then(hash), tsc(), esbuild()]);
   } catch (e) {
     env.log(`${errorMark} ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-    if (env.watch) env.log(pc.gray('Watching...'));
+    if (env.watch) env.log(c.gray('Watching...'));
     else env.exit();
   }
 }

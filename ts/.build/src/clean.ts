@@ -1,8 +1,7 @@
 import fg from 'fast-glob';
 import { promises as fs } from 'node:fs';
-import pc from 'picocolors';
 
-import { env } from './env.ts';
+import { c, env } from './env.ts';
 
 const globOpts: fg.Options = {
   absolute: true,
@@ -28,7 +27,7 @@ export async function clean(globs?: string[] | 'force'): Promise<void> {
   const startedAt = Date.now();
   const patterns = Array.isArray(globs) ? globs : allGlobs;
   for (const glob of patterns) {
-    env.log(`Cleaning '${pc.cyan(glob)}'...`);
+    env.log(`Cleaning '${c.cyan(glob)}'...`);
   }
 
   const files = new Set(
@@ -37,5 +36,5 @@ export async function clean(globs?: string[] | 'force'): Promise<void> {
       .filter(f => !f.includes('ts/.build') || f.includes('/build')),
   );
   await Promise.all([...files].map(f => (f.endsWith('/') ? fs.rm(f, { recursive: true }) : fs.unlink(f))));
-  env.log(`Done ${pc.gray(`(${((Date.now() - startedAt) / 1000).toFixed(3)}s)`)}`);
+  env.log(`Done ${c.gray(`(${((Date.now() - startedAt) / 1000).toFixed(3)}s)`)}`);
 }

@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import { dirname, join } from 'node:path';
-import pc from 'picocolors';
 
 import { isEquivalent } from './algo.ts';
-import { env } from './env.ts';
+import { c, env } from './env.ts';
 import { isClose, isFolder, isGlob } from './parse.ts';
 import { makeTask } from './task.ts';
 
@@ -18,16 +17,16 @@ export async function sync(): Promise<void[] | undefined> {
         always: true,
         debounce: 300,
         execute: async (files, fullList) => {
-          if (exact && files.length === 0) throw `Not found '${pc.cyan(sync.src)}`;
+          if (exact && files.length === 0) throw `Not found '${c.cyan(sync.src)}`;
           const logEvery = !isEquivalent(files, fullList);
           if (!logEvery) {
-            env.log(`${pc.gray(pkg.name)} '${pc.cyan(sync.src)}' -> '${pc.cyan(sync.dest)}'`, 'sync');
+            env.log(`${c.gray(pkg.name)} '${c.cyan(sync.src)}' -> '${c.cyan(sync.dest)}'`, 'sync');
           }
           await Promise.all(
             files.map(async f => {
               if ((await syncOne(f, join(env.rootDir, sync.dest, f.slice(root.length)))) && logEvery) {
                 env.log(
-                  `${pc.gray(pkg.name)} '${pc.cyan(f.slice(root.length))}' -> '${pc.cyan(sync.dest)}'`,
+                  `${c.gray(pkg.name)} '${c.cyan(f.slice(root.length))}' -> '${c.cyan(sync.dest)}'`,
                   'sync',
                 );
               }

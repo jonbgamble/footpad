@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import pc from 'picocolors';
 
 import { isEquivalent } from './algo.ts';
-import { env, type Package } from './env.ts';
+import { c, env, type Package } from './env.ts';
 import { type Manifest, updateManifest } from './manifest.ts';
 import { getHash, isClose } from './parse.ts';
 import { makeTask } from './task.ts';
@@ -117,8 +116,6 @@ async function hashAndLink(name: string) {
 
 const hashLog = (src: string, hashName: string, pkgName?: string): void =>
   env.log(
-    `${pkgName ? pc.gray(pkgName) + ' ' : ''}'${pc.cyan(src)}' -> '${
-      pc.cyan(join('www', 'hashed', hashName))
-    }'`,
+    `${pkgName ? c.gray(pkgName) + ' ' : ''}'${c.cyan(src)}' -> '${c.cyan(join('www', 'hashed', hashName))}'`,
     'hash',
   );

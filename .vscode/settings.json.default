@@ -1,4 +1,5 @@
 {
+  // strip ".default" and rename this "settings.json" for workspace dprint configuration
   "dprint.path": "./node_modules/.bin/dprint",
   "[typescript]": { "editor.defaultFormatter": "dprint.dprint" },
   "[javascript]": { "editor.defaultFormatter": "dprint.dprint" },

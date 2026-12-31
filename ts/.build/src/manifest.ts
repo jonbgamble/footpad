@@ -1,10 +1,9 @@
 import cps from 'node:child_process';
 import fs from 'node:fs';
 import { join } from 'node:path';
-import pc from 'picocolors';
 
 import { isContained, shallowSort } from './algo.ts';
-import { env } from './env.ts';
+import { c, env } from './env.ts';
 import { getHash } from './parse.ts';
 
 const manifest = {
@@ -74,7 +73,7 @@ async function writeManifest() {
 
   manifest.dirty = false;
   env.log(
-    `'${pc.cyan('www/manifest.json')}' -> '${pc.cyan(`www/hashed/${hashedFile}`)}'`,
+    `'${c.cyan('www/manifest.json')}' -> '${c.cyan(`www/hashed/${hashedFile}`)}'`,
     'manifest',
   );
 }

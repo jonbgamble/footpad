@@ -7,13 +7,8 @@
     "dev": "./ts/build -wd",
     "build": "./ts/build",
     "watch": "./ts/build -w",
-    "typecheck": "./ts/build --tsc",
     "format": "dprint fmt",
     "lint": "oxlint"
   },
-  "devDependencies": {
-    "dprint": "^0.67.2",
-    "oxlint": "^1.100.0",
-    "playwright-core": "^1.66.1"
-  }
+  "devDependencies": { "dprint": "^0.67.2", "oxlint": "^1.100.0", "playwright-core": "^1.66.1" }
 }
