@@ -16,6 +16,50 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+FEMALE_ARCHETYPES = ("human-female", "human-female-athletic")
+
+
+def shape_transfer(reference, target):
+    """Interpolate paired T-pose displacements, retaining the receiving mesh's offsets and weights."""
+    tree = KDTree(len(reference))
+    for index, point in enumerate(reference):
+        tree.insert(point, index)
+    tree.balance()
+    deltas = [end - start for start, end in zip(reference, target, strict=True)]
+
+    def displacement(point):
+        total = 0
+        offset = Vector()
+        for _, index, distance in tree.find_n(point, 8):
+            weight = 1 / max(distance, .0001) ** 2
+            offset += deltas[index] * weight
+            total += weight
+        return offset / total
+
+    return displacement
+
+
+def fit_fixed_parts(body, reference_path, parts):
+    """Move authored profiles as a set. Body shells and target BVH hits already fit."""
+    with bpy.data.libraries.load(str(reference_path)) as (source, loaded):
+        loaded.meshes = ["human-female"]
+    reference = loaded.meshes[0]
+    try:
+        if reference is None or len(reference.vertices) != len(body.data.vertices) or any(
+            tuple(left.vertices) != tuple(right.vertices)
+            for left, right in zip(reference.polygons, body.data.polygons, strict=True)
+        ):
+            raise ValueError("Profile fitting requires matching reference topology")
+        displacement = shape_transfer([vert.co for vert in reference.vertices], [vert.co for vert in body.data.vertices])
+        for part in parts:
+            for vertex in part.data.vertices:
+                vertex.co += displacement(vertex.co)
+            part.data.update()
+    finally:
+        if reference is not None:
+            bpy.data.meshes.remove(reference)
 
 
 # ---------------------------------------------------------------------------

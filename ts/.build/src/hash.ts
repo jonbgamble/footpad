@@ -109,7 +109,22 @@ async function hashAndLink(name: string) {
   const [content, { mtime }] = await Promise.all([fs.promises.readFile(src), fs.promises.stat(src)]);
   const hash = getHash(content);
   const link = join(env.hashOutDir, hashedBasename(name, hash));
-  await fs.promises.symlink(relative(env.hashOutDir, src), link).catch(() => {});
+  const target = relative(env.hashOutDir, src);
+  try {
+    await fs.promises.symlink(target, link);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (await fs.promises.readlink(link) !== target) {
+      try {
+        await fs.promises.stat(link);
+        return hash;
+      } catch (statError) {
+        if ((statError as NodeJS.ErrnoException).code !== 'ENOENT') throw statError;
+      }
+      await fs.promises.unlink(link);
+      await fs.promises.symlink(target, link);
+    }
+  }
   await fs.promises.lutimes(link, mtime, mtime);
   return hash;
 }

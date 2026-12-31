@@ -1,7 +1,9 @@
 """Generate clean, unrigged T-pose male & female base meshes (for Mixamo auto-rigging)
 via MPFB2 with named material slots (body, sclera, iris, pupil, brows).
 
-Produces:
+With -- --archetype human-female-athletic, morph the rigged female source instead.
+
+Default outputs:
   assets/scratch/human-female.obj (+ .mtl)
   assets/scratch/human-male.obj (+ .mtl)
 
@@ -9,8 +11,10 @@ Run via:
   blender --background --python assets/bin/generate-base-humans.py
 """
 
+import argparse
 from pathlib import Path
 import math
+import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
@@ -57,6 +61,12 @@ SPECS = [
         "target_tris": 6500,
     },
 ]
+
+ATHLETIC = {
+    **SPECS[0],
+    "name": "human-female-athletic",
+    "macro": {**SPECS[0]["macro"], "muscle": .68, "proportions": .86, "cupsize": .62, "firmness": .84},
+}
 
 
 def rotate_pose_bone_to_world_dir(rig, bone_name: str, target_dir: Vector):
@@ -247,10 +257,16 @@ def build_human(spec: dict):
 
     z_shift = bake_tpose_and_remove_rig(rig, basemesh)
     basemesh.vertex_groups.clear()
+    return basemesh, eyes, z_shift
+
+
+def export_obj(spec):
+    name = spec["name"]
+    basemesh, eyes, z_shift = build_human(spec)
     decimate_mesh(basemesh, spec["target_tris"])
 
-    tex_out = PUBLIC_TEX / f"{name}_base.webp"
-    bake_body_texture_webp(basemesh, spec, tex_out)
+    basemesh.data.materials.clear()
+    basemesh.data.materials.append(make_mat("body", spec["skin_color"], 0.65))
     add_eyes_and_eyebrows(basemesh, eyes, spec["iris_color"], spec["brow_color"], z_shift)
 
     for poly in basemesh.data.polygons:
@@ -275,12 +291,80 @@ def build_human(spec: dict):
     print(f"wrote {obj_out.relative_to(REPO_ROOT)} ({obj_out.stat().st_size / 1024:.1f} KB)")
 
 
+def narrow_shoulders(body, inset):
+    """Translate the arm chains without rotating Mixamo's local rest axes."""
+    rig = body.find_armature()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for side in ("Left", "Right"):
+        arm = rig.data.edit_bones[f"mixamorig:{side}Arm"]
+        shoulder = arm.parent
+        offset = Vector((-math.copysign(inset, arm.head.x), 0, 0))
+        arm.use_connect = False
+        chain = [(bone, bone.head + offset, bone.tail + offset) for bone in [arm, *arm.children_recursive]]
+        for bone, head, tail in chain:
+            bone.head, bone.tail = head, tail
+        shoulder.length *= (arm.head.x - shoulder.head.x) / (shoulder.tail.x - shoulder.head.x)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    for vertex in body.data.vertices:
+        pos = vertex.co
+        lateral = max(0, min(1, (abs(pos.x) - .055) / .13))
+        height = max(0, min(1, (pos.z - 1.26) / .11, (1.50 - pos.z) / .04))
+        pos.x -= math.copysign(inset, pos.x) * lateral * height * height * (3 - 2 * height)
+
+
+def build_athletic():
+    from outfit_lib import export_overlay_glb, shape_transfer
+
+    def sample(spec):
+        mesh = build_human(spec)[0].data
+        return [vert.co.copy() for vert in mesh.vertices], [tuple(face.vertices) for face in mesh.polygons]
+
+    reference, topology = sample(SPECS[0])
+    target, faces = sample(ATHLETIC)
+    if faces != topology:
+        raise ValueError("MPFB T-pose topology changed before decimation")
+    for pos in target:
+        waist = math.exp(-((pos.z - 1.135) / .092) ** 2)
+        hip = math.exp(-((pos.z - .91) / .115) ** 2)
+        pos.x *= 1 - .115 * waist + .09 * hip
+        pos.y += (pos.y + .045) * (.08 * hip - .08 * waist)
+        pos.z += .012 * math.exp(-((pos.z - 1.29) / .065) ** 2) * max(0, min(1, (-pos.y - .07) / .08))
+
+    name = ATHLETIC["name"]
+    folder = Path("mesh") / f"unit.{name}"
+    source = REPO_ROOT / "assets" / "mesh" / "unit.human-female" / "unit.human-female.mesh.blend"
+    bpy.ops.wm.open_mainfile(filepath=str(source))
+    body = bpy.data.objects["human-female"]
+    body.name = name
+    body.data.name = name
+    displacement = shape_transfer(reference, target)
+    for vertex in body.data.vertices:
+        pos = vertex.co
+        influence = min(1, (pos.z - .55) / .2, (1.48 - pos.z) / .10, (.36 - abs(pos.x)) / .16)
+        if influence > 0:
+            vertex.co += displacement(pos) * influence
+    narrow_shoulders(body, .03)
+    body.data.update()
+    (REPO_ROOT / "assets" / folder).mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(REPO_ROOT / "assets" / folder / f"unit.{name}.mesh.blend"))
+    print(export_overlay_glb(REPO_ROOT / "www" / folder / f"unit.{name}.mesh.glb", bpy.data.objects["Armature"], [body]))
+
+
 def main():
-    for spec in SPECS:
-        build_human(spec)
+    parser = argparse.ArgumentParser()
+    specs = {spec["name"]: spec for spec in [*SPECS, ATHLETIC]}
+    parser.add_argument("--archetype", choices=specs)
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if args.archetype == ATHLETIC["name"]:
+        sys.path.insert(0, str(Path(__file__).parent))
+        build_athletic()
+    else:
+        for spec in [specs[args.archetype]] if args.archetype else SPECS:
+            export_obj(spec)
 
 
 if __name__ == "__main__":
     main()
-basemesh.data.materials.clear()
-    basemesh.data.materials.append(make_mat("body", spec["skin_color"], 0.65)

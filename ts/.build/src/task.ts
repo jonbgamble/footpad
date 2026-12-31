@@ -1,11 +1,11 @@
 import fg from 'fast-glob';
 import mm from 'micromatch';
 import fs from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 
 import { definedUnique, randomToken } from './algo.ts';
 import { c, type Context, env, errorMark, type Package } from './env.ts';
-import { glob, isClose, isFolder, subfolders } from './parse.ts';
+import { isClose, isFolder, subfolders } from './parse.ts';
 
 const fsWatches = new Map<AbsPath, FSWatch>();
 const tasks = new Map<TaskKey, Task>();
@@ -184,26 +184,23 @@ async function onFsEvent(fsw: FSWatch, event: string, filename: string | null) {
     await cachedFileTime(fullpath, true);
   } catch {
     fileTimes.delete(fullpath);
-    event = 'rename';
-  }
-  for (const watch of [...fsw.keys].map(k => tasks.get(k)!)) {
-    const fullglobs = definedUnique(watch.includes.map(({ cwd, path }) => join(cwd, path)));
-    if (!mm.isMatch(fullpath, fullglobs)) {
-      if (event === 'change') continue;
-      if (fullglobs.some(glob => fullpath.startsWith(mm.scan(glob).base))) {
-        try {
-          if (!(await fs.promises.stat(fullpath)).isDirectory()) continue;
-        } catch {
-          fsWatches.get(fullpath)?.watcher.close();
-          fsWatches.delete(fullpath);
-          continue;
-        }
-        addFsWatch(fullpath, watch.key);
-        if (!(await glob(fullglobs, { cwd: undefined, absolute: true })).some(x => x.includes(fullpath))) {
-          continue;
-        }
+    if (fsWatches.has(fullpath)) {
+      for (const [path, entry] of fsWatches) {
+        if (path !== fullpath && !path.startsWith(fullpath + sep)) continue;
+        entry.watcher.close();
+        fsWatches.delete(path);
       }
     }
+    event = 'rename';
+  }
+  const directory = event === 'rename' && await isFolder(fullpath);
+  for (const watch of [...fsw.keys].map(k => tasks.get(k)!)) {
+    const fullglobs = definedUnique(watch.includes.map(({ cwd, path }) => join(cwd, path)));
+    if (directory) {
+      const affected = watch.includes.filter(({ cwd, path }) => fullpath.startsWith(mm.scan(join(cwd, path)).base));
+      if (!affected.length) continue;
+      await Promise.all(affected.map(include => watchGlob(include, watch.key)));
+    } else if (!mm.isMatch(fullpath, fullglobs)) continue;
     if (event === 'rename') watch.debounce.rename = true;
     if (event === 'change' && !mm.isMatch(fullpath, watch.excludes)) watch.debounce.files.add(fullpath);
     clearTimeout(watch.debounce.timer);

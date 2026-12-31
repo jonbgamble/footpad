@@ -2,11 +2,12 @@ import type { Animation } from '@babylonjs/core/Animations/animation';
 import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
-import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF/2.0';
+import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF/glTFFileLoader';
 import { assetUrl } from 'lib/asset';
 
 const BLEND_SPEED = 0.15;
@@ -46,6 +47,7 @@ export class RigLibrary {
       pending = LoadAssetContainerAsync(url, this.scene, {
         pluginOptions: {
           gltf: {
+            animationStartMode: GLTFLoaderAnimationStartMode.NONE,
             // Note: external textures are normally assigned via AppearanceCatalog / PropCatalog;
             // if a .glb in /assets/hashed/ embeds relative 'tex/*' URIs, normalize against rootUrl.
             preprocessUrlAsync: async (rawUrl, rootUrl) => {
@@ -245,9 +247,12 @@ function retargetClipInto(
     if (animation.targetProperty === 'rotationQuaternion' || animation.targetProperty === 'rotation') {
       const mapped = nodesByName.get(targetName);
       if (mapped) {
-        animation.enableBlending = true;
-        animation.blendingSpeed = BLEND_SPEED;
-        group.addTargetedAnimation(animation, mapped);
+        const track = animation.targetProperty === 'rotationQuaternion' && /:(Left|Right)(Foot|ToeBase)$/.test(targetName)
+          ? retargetFoot(animation, target, mapped)
+          : animation;
+        track.enableBlending = true;
+        track.blendingSpeed = BLEND_SPEED;
+        group.addTargetedAnimation(track, mapped);
       }
     } else if (animation.targetProperty === 'position' && isHipsName(targetName)) {
       const mapped = nodesByName.get(targetName) ?? targetHips;
@@ -261,6 +266,26 @@ function retargetClipInto(
       }
     }
   }
+}
+
+function restRotation(node: TransformNode): Quaternion {
+  const local = node.rotationQuaternion!;
+  return node.parent instanceof TransformNode && node.parent.name.includes('mixamorig:')
+    ? restRotation(node.parent).multiply(local)
+    : local;
+}
+
+function retargetFoot(animation: Animation, source: TransformNode, target: TransformNode): Animation {
+  const after = restRotation(source).conjugate().multiply(restRotation(target));
+  const before = source.name.endsWith('ToeBase')
+    ? restRotation(target.parent as TransformNode).conjugate().multiply(restRotation(source.parent as TransformNode))
+    : undefined;
+  const track = animation.clone();
+  track.setKeys(animation.getKeys().map(key => ({
+    ...key,
+    value: (before ? before.multiply(key.value) : key.value).multiply(after),
+  })));
+  return track;
 }
 
 function isHipsName(name: string): boolean {

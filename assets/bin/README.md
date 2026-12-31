@@ -18,6 +18,20 @@ Follow [../README.md](../README.md) for folder layout and `<kind>.<descriptor>.<
 - `generate-base-humans.py` — generate unrigged T-pose humanoid base `.obj`s via MPFB2 into `assets/scratch/` for Mixamo auto-rigging.
 - `outfit_lib.py` — shared headless-Blender helpers for skinned outfit generators (neutral grayscale swatches, BVH queries, body-shell extraction, weight transfer, hardware builders, glTF export, verification renders).
 - `generate-scout-corset.py` — generate the `scout-corset` skinned overlay for `unit.human-female` (`blender --background --python assets/bin/generate-scout-corset.py [-- --render-dir /tmp/out]`).
+- `generate-plate-cuirass.py` — run `blender --background --python assets/bin/generate-plate-cuirass.py` for `plate-cuirass` with leather sleeves. Append `-- --pauldron` for `plate-cuirass-pauldrons`. The Blender source keeps separate armor parts; the runtime overlay combines them by material.
+
+## Rebuilding the Athletic Variant
+
+Run from the repository root with the canonical rigged female source and shared swatches in place. The first command uses MPFB2 and writes a rigged variant directly; no new Mixamo upload is needed. Rebuild all three overlays after changing the shape.
+
+```sh
+blender -b --python-exit-code 1 -P assets/bin/generate-base-humans.py -- --archetype human-female-athletic
+blender -b --python-exit-code 1 -P assets/bin/generate-scout-corset.py -- --archetype human-female-athletic
+blender -b --python-exit-code 1 -P assets/bin/generate-plate-cuirass.py -- --archetype human-female-athletic
+blender -b --python-exit-code 1 -P assets/bin/generate-plate-cuirass.py -- --archetype human-female-athletic --pauldron
+```
+
+These commands write only to the athletic body folders. Without `--archetype`, the base generator still exports the original two unrigged OBJs and the outfit generators target the original female body. The default outfit builds can rewrite shared textures. See [body assumptions](../units.md#same-rig-experiment-human-female-athletic) and [fit checks](../outfits.md#fit-checks-for-same-rig-variants).
 
 ## Exporting from Mixamo
 

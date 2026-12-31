@@ -6,7 +6,76 @@
     },
     "byArchetype": {
       "human-female": {},
+      "human-female-athletic": {},
       "human-male": {}
+    }
+  },
+  "plate-cuirass-pauldrons": {
+    "label": "Plate Cuirass Pauldrons",
+    "baseTints": {
+      "default": {
+        "plate": "#384b65",
+        "metal": "#ffc363",
+        "leatherPrimary": "#413c40",
+        "leatherSecondary": "#79543c",
+        "clothPrimary": "#383e4d"
+      }
+    },
+    "byArchetype": {
+      "human-female": {
+        "overlays": ["mesh/unit.human-female/unit.plate-cuirass-pauldrons.mesh.glb"],
+        "textures": {
+          "plate": "tex/unit.worn-metal.tex.webp",
+          "metal": "tex/unit.worn-metal.tex.webp",
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp"
+        }
+      },
+      "human-female-athletic": {
+        "overlays": ["mesh/unit.human-female-athletic/unit.plate-cuirass-pauldrons.mesh.glb"],
+        "textures": {
+          "plate": "tex/unit.worn-metal.tex.webp",
+          "metal": "tex/unit.worn-metal.tex.webp",
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp"
+        }
+      }
+    }
+  },
+  "plate-cuirass": {
+    "label": "Plate Cuirass",
+    "baseTints": {
+      "default": {
+        "plate": "#384b65",
+        "metal": "#ffc363",
+        "leatherPrimary": "#413c40",
+        "leatherSecondary": "#79543c",
+        "clothPrimary": "#383e4d"
+      }
+    },
+    "byArchetype": {
+      "human-female": {
+        "overlays": ["mesh/unit.human-female/unit.plate-cuirass.mesh.glb"],
+        "textures": {
+          "plate": "tex/unit.worn-metal.tex.webp",
+          "metal": "tex/unit.worn-metal.tex.webp",
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp"
+        }
+      },
+      "human-female-athletic": {
+        "overlays": ["mesh/unit.human-female-athletic/unit.plate-cuirass.mesh.glb"],
+        "textures": {
+          "plate": "tex/unit.worn-metal.tex.webp",
+          "metal": "tex/unit.worn-metal.tex.webp",
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp"
+        }
+      }
     }
   },
   "scout-corset": {
@@ -25,6 +94,18 @@
     "byArchetype": {
       "human-female": {
         "overlays": ["mesh/unit.human-female/unit.scout-corset.mesh.glb"],
+        "textures": {
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp",
+          "clothSecondary": "tex/unit.scout-corset-cloth-secondary.tex.webp",
+          "trousers": "tex/unit.scout-corset-trousers.tex.webp",
+          "metal": "tex/unit.scout-corset-metal.tex.webp",
+          "lace": "tex/unit.scout-corset-lace.tex.webp"
+        }
+      },
+      "human-female-athletic": {
+        "overlays": ["mesh/unit.human-female-athletic/unit.scout-corset.mesh.glb"],
         "textures": {
           "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
           "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",

@@ -11,6 +11,7 @@ Produces:
   assets/mesh/unit.human-female/unit.scout-corset.mesh.blend      (editable source blend)
 
 Optional:
+    --archetype NAME     Select the rigged body and its output folder.
   --render-dir <dir>   Render front/3-4/back/portrait PNG checks.
 
 Run via:
@@ -20,6 +21,7 @@ Run via:
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -31,6 +33,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outfit_lib import (
+    FEMALE_ARCHETYPES,
     add_buckle,
     add_fitted_strap,
     add_rivet,
@@ -52,13 +55,9 @@ from outfit_lib import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MESH_SRC_DIR = REPO_ROOT / "assets" / "mesh" / "unit.human-female"
-OUT_MESH_DIR = REPO_ROOT / "www" / "mesh" / "unit.human-female"
 OUT_TEX_DIR = REPO_ROOT / "www" / "tex"
 
 FEMALE_CFG = {
-    "src_blend": MESH_SRC_DIR / "unit.human-female.mesh.blend",
-    "body_obj": "human-female",
     "out_stem": "unit.scout-corset.mesh",
     "collar_flare": 1.12,
     "pauldron_scale": 1.0,
@@ -117,12 +116,14 @@ def generate_textures(tex_dir: Path) -> dict[str, Path]:
     }
 
 
-def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = None):
+def build_scout_corset(archetype, tex_paths: dict[str, Path], render_dir: Path | None = None):
     cfg = FEMALE_CFG
-    bpy.ops.wm.open_mainfile(filepath=str(cfg["src_blend"]))
+    folder = Path("mesh") / f"unit.{archetype}"
+    source = REPO_ROOT / "assets" / folder
+    bpy.ops.wm.open_mainfile(filepath=str(source / f"unit.{archetype}.mesh.blend"))
     ensure_object_mode()
     arm_obj = bpy.data.objects["Armature"]
-    body_obj = bpy.data.objects[cfg["body_obj"]]
+    body_obj = bpy.data.objects[archetype]
     lm = get_landmarks(arm_obj)
     body_bvh = make_bvh(body_obj)
 
@@ -161,11 +162,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         body_obj,
         arm_obj,
         "armor_trousers",
-        lambda c, n, f: (
-            c.z >= z_ankle + 0.08
-            and c.z <= z_hips + 0.06
-            and abs(c.x) < x_sh_l * 1.15
-        ),
+        lambda c, n, f: z_ankle + 0.08 <= c.z <= z_hips + 0.06,
         offset=0.012,
         solidify=0.0,
         mat=mats["trousers"],
@@ -174,6 +171,37 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
     )
     if trousers:
         parts.append(trousers)
+
+    def trim_hem(part, height, *, top=False, fold=False, arms=False):
+        mesh = bmesh.new()
+        mesh.from_mesh(part.data)
+        for side in ((1, -1) if fold else (1,)):
+            axis = Vector((side, 0, 0) if arms else (0, 0, 1))
+            verts = [vertex for vertex in mesh.verts if not fold or vertex.co.x * side > 0]
+            edges = [edge for edge in mesh.edges if not fold or edge.verts[0].co.x * side > 0]
+            faces = [face for face in mesh.faces if not fold or face.verts[0].co.x * side > 0]
+            cut = bmesh.ops.bisect_plane(mesh, geom=[*verts, *edges, *faces], plane_co=axis * height,
+                                         plane_no=axis, clear_inner=not top, clear_outer=top)
+            if not fold:
+                continue
+            edges = [item for item in cut["geom_cut"] if isinstance(item, bmesh.types.BMEdge) and item.is_boundary]
+            ring = {vertex for edge in edges for vertex in edge.verts}
+            center = sum((vertex.co for vertex in ring), Vector()) / len(ring)
+            for rise, flare in ((.003, .009), (.023, .002), (.003, -.020)):
+                rim = bmesh.ops.extrude_edge_only(mesh, edges=edges)['geom']
+                edges = [item for item in rim if isinstance(item, bmesh.types.BMEdge)]
+                for vertex in {vert for edge in edges for vert in edge.verts}:
+                    radial = vertex.co - center
+                    radial -= axis * axis.dot(radial)
+                    vertex.co += axis * (-rise if arms else rise) + radial.normalized() * flare
+        if top and not fold:
+            for vertex in mesh.verts:
+                if vertex.is_boundary and vertex.co.z > height - .035:
+                    vertex.co.z = height
+        mesh.normal_update()
+        mesh.to_mesh(part.data)
+        mesh.free()
+        part.data.update()
 
     # 2. Uniform lighter charcoal shirt (single-sided outer shell extending well into gauntlets)
     def sleeve_deform(v):
@@ -192,7 +220,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         arm_obj,
         "armor_sleeves",
         lambda c, n, f: (
-            (c.z >= z_spine2 - 0.03 and c.z <= z_neck + 0.005 and abs(c.x) <= x_sh_l * 0.96)
+            (c.z >= z_spine2 - 0.075 and c.z <= z_neck + 0.005 and abs(c.x) <= x_sh_l * 0.96)
             or (abs(c.x) >= x_sh_l * 0.78 and abs(c.x) <= x_elbow_l + (x_wrist_l - x_elbow_l) * 0.44 and c.z >= z_spine1)
         ),
         offset=0.010,
@@ -207,13 +235,9 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
 
     # 3. Dark textured corset bodice (single-sided outer shell)
     def corset_pred(c, n, f):
-        if abs(c.x) > x_sh_l * 0.88:
+        if c.z >= z_spine2 - 0.03 and abs(c.x) > x_sh_l + 0.025:
             return False
-        top_z = z_spine2 + 0.052
-        if c.y < lm["mixamorig:Spine2"].y:
-            top_z -= 0.030 * max(0.0, 1.0 - (abs(c.x) / 0.11) ** 2)
-        bot_z = z_hips - 0.015
-        return bot_z <= c.z <= top_z
+        return z_hips - 0.015 <= c.z <= z_spine2 + 0.065
 
     corset = extract_body_shell(
         body_obj,
@@ -227,6 +251,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         uv_mode="cyl",
     )
     if corset:
+        trim_hem(corset, z_spine2 + 0.022, top=True)
         parts.append(corset)
 
     # 3b. Tan leather center corset front panel (raycast smoothly onto body BVH)
@@ -254,6 +279,42 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
                 panel_grid[ir][ic], panel_grid[ir][ic + 1],
                 panel_grid[ir + 1][ic + 1], panel_grid[ir + 1][ic],
             ))
+    yoke_hem = z_spine2 + 0.055
+    inner_edges = []
+    for side in (-1, 1):
+        previous = panel_grid[-1][:3] if side < 0 else panel_grid[-1][-3:]
+        inner = []
+        inner_edges.append(inner)
+        for step in range(1, 5):
+            progress = step / 4
+            z = z_p_hi + (yoke_hem + 0.014 - z_p_hi) * progress
+            center = side * (0.0624 + 0.018 * progress)
+            row = []
+            for column in (-1, 0, 1):
+                x = center + column * (0.0156 - 0.004 * progress)
+                point, _ = raycast_front(body_bvh, x, z, offset=0.022 - 0.005 * progress ** 3)
+                row.append(bm_panel.verts.new(point))
+            for index in range(2):
+                bm_panel.faces.new((previous[index], previous[index + 1], row[index + 1], row[index]))
+            inner.append(row[-1] if side < 0 else row[0])
+            previous = row
+
+    previous = panel_grid[-1][2:-2]
+    for step, (left, right) in enumerate(zip(*inner_edges), 1):
+        if step == 4:
+            break
+        row = [left]
+        for column in range(-2, 3):
+            across = column / 3
+            x = across * (0.0468 + 0.022 * step / 4)
+            z = z_p_hi + (0.019 + 0.024 * abs(across) ** 1.6) * step / 3
+            point, _ = raycast_front(body_bvh, x, z, offset=0.022)
+            row.append(bm_panel.verts.new(point))
+        row.append(right)
+        for index in range(len(row) - 1):
+            bm_panel.faces.new((previous[index], previous[index + 1], row[index + 1], row[index]))
+        previous = row
+
     front_panel = make_mesh_object("armor_corset_panel", bm_panel, mats["leatherPrimary"], uv_mode="planar_y")
     apply_solidify(front_panel, 0.0045, offset=1.0)
     transfer_weights_from_body(front_panel, body_obj, arm_obj)
@@ -262,11 +323,11 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
     # 3c. Corset brass grommets + criss-cross golden-brown laces (real 3D geometry!)
     bm_grom = bmesh.new()
     bm_lace = bmesh.new()
-    lace_rows = 7
+    lace_rows = 8
     prev_l = None
     prev_r = None
     for i in range(lace_rows):
-        zt = 0.08 + (i / (lace_rows - 1)) * 0.84
+        zt = 0.08 + i * 0.14
         z = z_p_lo + zt * (z_p_hi - z_p_lo)
         hw = 0.020 + 0.018 * (zt ** 1.2)
         hl = raycast_front(body_bvh, -hw, z, offset=0.031)
@@ -307,7 +368,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         arm_obj,
         "armor_shoulder_yoke",
         lambda c, n, f: (
-            c.z >= z_spine2 + 0.055
+            c.z >= z_spine2 + 0.01
             and c.z <= z_neck + 0.025
             and abs(c.x) <= x_sh_l * 1.16
             and not (c.y < lm["mixamorig:Neck"].y - 0.04 and abs(c.x) < 0.055 and c.z < z_neck - 0.01)
@@ -319,6 +380,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         uv_mode="cyl",
     )
     if yoke:
+        trim_hem(yoke, yoke_hem)
         parts.append(yoke)
 
     # Low, close-fitting leather collar wrapping back & sides of the neck (hides yoke seam cleanly)
@@ -367,22 +429,23 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         for lame in range(3):
             u_segs = 14
             v_segs = 5
-            x_in = sh.x - side_sign * (0.045 - lame * 0.040) * ps
-            x_out = sh.x + side_sign * (0.075 + lame * 0.052) * ps
-            r_cap = (0.078 - lame * 0.008) * ps
+            x_in = sh.x - side_sign * (0.045 - lame * 0.045) * ps
+            x_out = sh.x + side_sign * (0.075 + lame * 0.046) * ps
+
+            def cap_point(t, angle):
+                radius = (0.082 - lame * 0.007 - t * 0.006) * ps
+                return Vector((x_in + (x_out - x_in) * t,
+                               sh.y + math.sin(angle) * radius,
+                               sh.z + math.cos(angle) * radius - (0.004 * lame + 0.006 * t) * ps))
+
             lame_grid = []
             for iv in range(v_segs):
                 vt = iv / (v_segs - 1)
-                x = x_in + (x_out - x_in) * vt
-                drop = lame * 0.024 * ps + vt * (0.032 + lame * 0.012) * ps
                 row = []
                 for iu in range(u_segs):
                     ut = iu / (u_segs - 1)
                     ang = -math.radians(82) + ut * math.radians(164)
-                    # Wrap over the top of the arm (+Z) from front (-Y) to back (+Y)
-                    y = sh.y + math.sin(ang) * r_cap * (1.0 + lame * 0.08)
-                    z = sh.z + math.cos(ang) * r_cap * 0.92 + 0.022 * ps - drop
-                    row.append(bm_pauld.verts.new(Vector((x, y, z))))
+                    row.append(bm_pauld.verts.new(cap_point(vt, ang)))
                 lame_grid.append(row)
             for iv in range(v_segs - 1):
                 for iu in range(u_segs - 1):
@@ -394,11 +457,8 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
                         bm_pauld.faces.new((v00, v01, v11, v10))
             # Rivets along front & back of each lame
             for r_ang in (math.radians(-62), 0.0, math.radians(62)):
-                rx = x_in + (x_out - x_in) * 0.80
-                ry = sh.y + math.sin(r_ang) * r_cap * (1.0 + lame * 0.08)
-                rz = sh.z + math.cos(r_ang) * r_cap * 0.92 + 0.022 * ps - (lame * 0.024 + 0.026) * ps
-                rn = Vector((side_sign * 0.25, math.sin(r_ang), math.cos(r_ang))).normalized()
-                add_rivet(bm_rivets, Vector((rx, ry, rz)) + rn * 0.008, rn, radius=0.0065, height=0.0055)
+                rn = Vector((side_sign * 0.08, math.sin(r_ang), math.cos(r_ang))).normalized()
+                add_rivet(bm_rivets, cap_point(0.85, r_ang) + rn * 0.008, rn, radius=0.0065, height=0.0055)
 
     pauld_obj = make_mesh_object("armor_pauldrons", bm_pauld, mats["leatherPrimary"])
     apply_solidify(pauld_obj, 0.009, offset=1.0)
@@ -408,7 +468,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
     # 6. Full dark-leather gauntlets (flared elbow cuff down over hands & fingers)
     def bracer_pred(c, n, f):
         ax = abs(c.x)
-        x_lo = x_elbow_l + (x_wrist_l - x_elbow_l) * 0.08
+        x_lo = x_elbow_l - 0.025
         return ax >= x_lo and c.z >= z_spine1
 
     def bracer_deform(v):
@@ -433,6 +493,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         post_deform=bracer_deform,
     )
     if bracers:
+        trim_hem(bracers, x_elbow_l + 0.055, fold=True, arms=True)
         parts.append(bracers)
 # Use a torso-only BVH so rays hug the waist/hips tightly and never catch arms or opposite legs.
     torso_bvh = make_bvh(body_obj, lambda c: abs(c.x) < 0.22 and 0.72 <= c.z <= 1.38)
@@ -499,11 +560,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
 
     # 8. Articulated tan leather knee cops & thigh cuffs
     def knee_pred(c, n, f):
-        if c.z < z_knee - 0.095 or c.z > z_knee + 0.165:
-            return False
-        if c.z > z_knee + 0.125 and c.y > lm["mixamorig:LeftLeg"].y - 0.02:
-            return False
-        return True
+        return z_knee - 0.19 <= c.z <= z_knee + 0.20
 
     knees = extract_body_shell(
         body_obj,
@@ -517,6 +574,8 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         uv_mode="cyl",
     )
     if knees:
+        trim_hem(knees, z_knee + 0.115, top=True, fold=True)
+        trim_hem(knees, z_knee - 0.11)
         parts.append(knees)
 
     # 9. Dark espresso boots: calf shaft from body shell + smooth toe-free convex-hull foot box
@@ -617,11 +676,12 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
         render_verification(render_dir)
 
     # Save editable source .blend (with base body kept for future editing).
-    blend_out = MESH_SRC_DIR / f"{cfg['out_stem']}.blend"
+    blend_out = source / f"{cfg['out_stem']}.blend"
+    bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_out))
     print(f"Saved blend: {blend_out}")
 
-    glb_out = OUT_MESH_DIR / f"{cfg['out_stem']}.glb"
+    glb_out = REPO_ROOT / "www" / folder / f"{cfg['out_stem']}.glb"
     part_count, total_tris = export_overlay_glb(glb_out, arm_obj, parts)
     print(f"Exported overlay GLB: {glb_out} ({part_count} parts, {total_tris} tris)")
 
@@ -629,6 +689,7 @@ def build_scout_corset(tex_paths: dict[str, Path], render_dir: Path | None = Non
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
+    p.add_argument("--archetype", choices=FEMALE_ARCHETYPES, default="human-female")
     p.add_argument("--render-dir", type=Path, default=None)
     return p.parse_args(argv)
 
@@ -636,9 +697,14 @@ def parse_args():
 def main():
     args = parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    tex_paths = generate_textures(OUT_TEX_DIR)
-    print(f"Generated {len(tex_paths)} textures in {OUT_TEX_DIR}")
-    build_scout_corset(tex_paths, args.render_dir)
+    if args.archetype == "human-female":
+        tex_paths = generate_textures(OUT_TEX_DIR)
+    else:
+        web = REPO_ROOT / "www"
+        catalog = json.loads((web / "catalogs/outfits.json").read_text())
+        textures = catalog["scout-corset"]["byArchetype"][args.archetype]["textures"]
+        tex_paths = {slot: web / path for slot, path in textures.items()}
+    build_scout_corset(args.archetype, tex_paths, args.render_dir)
 
 
 if __name__ == "__main__":

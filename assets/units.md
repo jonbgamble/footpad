@@ -7,7 +7,7 @@ Conventions for base character and creature models in Footpad. See the other mar
 - **Orientation & scale:** Meters, Y-up, +Z forward, feet grounded at `Y = 0` (`Z = 0` in Blender before Y-up glTF export), in rest pose (T-pose for humanoids).
 - **Polycount:** ~6k–12k triangles for hero/humanoid base models; scale down for small creatures as appropriate.
 - **Materials & textures:** Strip baked image nodes from runtime `.glb`s while preserving semantic material slot names; assign `.webp` textures at runtime (`invertY = false` for glTF UVs).
-- **Retargeting:** `RigLibrary` retargets rotations on non-root bones by bone name and scales `Hips` translation by `targetHips.y / sourceHips.y`. Models sharing a skeleton family share one animation library.
+- **Retargeting:** `RigLibrary` loads clips with autoplay disabled so `targetHips.y / sourceHips.y` uses rest heights. Non-root rotations match by bone name. Mixamo ankle axes vary between rigs, so foot keys also receive the source-to-target rest rotation difference. Toe keys compensate for the corrected parent. This levels the standing soles but does not enforce ground contact during push-off.
 
 ## 2. Humanoid Base Models (MPFB2 → Mixamo)
 
@@ -18,6 +18,17 @@ Always derive humanoid skeletons from Mixamo's auto-rigger (or transfer weights 
 3. **Normalize & export:** Clear the 2-frame T-pose action, scale 100× back to meters (Mixamo treats unitless `.obj`s as centimeters), ground at `Z = 0`, restore named material slots (`body`, `sclera`, `iris`, `pupil`, `brows`) from the source `.obj`, save `assets/mesh/unit.<species-variant>/unit.<species-variant>.mesh.blend`, and export `www/mesh/unit.<species-variant>/unit.<species-variant>.mesh.glb`.
 
 Differentiate distinct body types by species/variant name (e.g. `unit.human-female`, `unit.human-female-thin`, `unit.human-male`) rather than numeric suffixes.
+
+### Same-rig experiment: `human-female-athletic`
+
+The [athletic build](bin/README.md#rebuilding-the-athletic-variant) morphs the rigged female body rather than independently rigging an MPFB export. The first trial held joint positions fixed to isolate garment fit. The second narrowed the shoulders.
+
+- **Why not copy weights by index?** Two independent MPFB exports both had 3,572 vertices and 7,100 triangles, but their first indexed triangle already differed. Decimation changes correspondence. Sample the two grounded T-poses before decimation and require matching indexed faces.
+- **What moves?** The target changes MPFB muscle, proportions, cup size and firmness. Macros alone narrowed the waist by only about 3%, so the target also uses smooth waist, hip and upper-torso adjustments. Interpolate the paired displacements from the eight nearest reference vertices with inverse-square weights, fading out toward the neck, forearms and knees. Apply them to the canonical rigged vertices, not the skeleton.
+- **What changed in the test?** Approximate full widths in horizontal bands (within 2.4 cm of the stated height) changed from 24.2 to 21.3 cm at 1.12 m and 34.7 to 37.2 cm at 0.93 m. These are widths, not circumferences. Both trials retain vertex weights, indexed faces and UVs.
+- **Shoulder width:** The upper-arm pivots moved from 37.3 to 31.3 cm apart. Translate each arm and its descendants inward 3 cm, blending the mesh change into the upper torso. Snapshot all endpoints before editing: Blender propagates edits through connected joints. Shorten the clavicles along their original axes, keeping the upper arms parented but disconnected so all 65 rest rotations and the arm lengths survive. Shared rotations do not preserve hand contact: in `nervousIdle` the hands now sink into the waist. Correct that pose with a contact adjustment, not by changing the shared rest axes.
+
+This assumes aligned bodies in the same units and pose, with joints still inside the corresponding anatomy. Matching topology alone does not establish that. A different limb length, shoulder span or stance needs a separate rig evaluation. Nearby but unrelated surfaces (inner thighs, arm against torso) can mix under nearest-neighbor interpolation. Check the [garment controls](outfits.md#fit-checks-for-same-rig-variants) before accepting a new shape.
 
 ## 3. Non-Humanoid / Creature Units
 
