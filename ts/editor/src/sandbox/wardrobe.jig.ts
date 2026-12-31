@@ -63,10 +63,30 @@ export function mountWardrobe(
       btn.type = 'button';
       btn.textContent = spec.label;
       if (cur.archetype === id) btn.className = 'active';
-      btn.addEventListener('click', () => update({ ...cur, archetype: id }));
+      btn.addEventListener('click', () => {
+        const curOutfit = APPEARANCE_CATALOG.outfits[cur.outfit];
+        const outfit = curOutfit?.byArchetype[id] ? cur.outfit : 'base';
+        update({ ...cur, archetype: id, outfit });
+      });
       archRow.append(btn);
     }
     section.append(archRow);
+
+    const outfitEntries = Object.entries(APPEARANCE_CATALOG.outfits)
+      .filter(([, spec]) => Boolean(spec.byArchetype[cur.archetype]));
+    if (outfitEntries.length > 1) {
+      const outfitRow = document.createElement('div');
+      outfitRow.className = 'btn-grid';
+      for (const [id, spec] of outfitEntries) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = spec.label;
+        if (cur.outfit === id) btn.className = 'active';
+        btn.addEventListener('click', () => update({ ...cur, outfit: id }));
+        outfitRow.append(btn);
+      }
+      section.append(outfitRow);
+    }
 
     const dyeRow = document.createElement('div');
     dyeRow.className = 'row';

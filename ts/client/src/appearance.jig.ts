@@ -39,14 +39,33 @@ export const APPEARANCE_CATALOG: AppearanceCatalog = {
         'human-m': { mesh: 'mesh/unit.human-male.mesh.glb' },
       },
     },
+    'rogue-leather': {
+      label: 'Rogue Leather',
+      byArchetype: {
+        'human-f': {
+          mesh: 'mesh/unit.human-female.mesh.glb',
+          overlays: ['mesh/unit.rogue-leather-f.mesh.glb'],
+          textures: {
+            rogue_leather_tan: 'tex/unit.rogue-leather-tan.tex.webp',
+            rogue_leather_dark: 'tex/unit.rogue-leather-dark.tex.webp',
+            rogue_corset: 'tex/unit.rogue-leather-corset.tex.webp',
+            rogue_sleeve: 'tex/unit.rogue-leather-sleeve.tex.webp',
+            rogue_trousers: 'tex/unit.rogue-leather-trousers.tex.webp',
+            rogue_metal: 'tex/unit.rogue-leather-metal.tex.webp',
+            rogue_lace: 'tex/unit.rogue-leather-lace.tex.webp',
+          },
+        },
+      },
+    },
   },
   gear: {},
 };
 
 export function defaultAppearance(index: number): UnitAppearance {
+  const isFemale = index % 2 === 0;
   return {
-    archetype: index % 2 === 0 ? 'human-f' : 'human-m',
-    outfit: 'base',
+    archetype: isFemale ? 'human-f' : 'human-m',
+    outfit: isFemale ? 'rogue-leather' : 'base',
   };
 }
 

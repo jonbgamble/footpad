@@ -69,12 +69,16 @@ export class RigLibrary {
     unitId: string,
     characterUrl: string,
     clipUrls: Record<string, string>,
+    overlayUrls: readonly string[] = [],
   ): Promise<RigInstance> {
     const clipEntries = Object.entries(clipUrls);
-    const [charContainer, ...animContainers] = await Promise.all([
+    const [charContainer, ...restContainers] = await Promise.all([
       this.load(characterUrl),
       ...clipEntries.map(([, url]) => this.load(url)),
+      ...overlayUrls.map(url => this.load(url)),
     ]);
+    const animContainers = restContainers.slice(0, clipEntries.length);
+    const overlayContainers = restContainers.slice(clipEntries.length);
 
     const prefix = `${unitId}:`;
     const instantiated = charContainer.instantiateModelsToScene(
@@ -92,12 +96,37 @@ export class RigLibrary {
       nodesByName.set(sourceName, child);
     }
 
+    const overlayInstances = overlayContainers.map((container, idx) => {
+      const ovPrefix = `${unitId}:ov${idx}:`;
+      const ov = container.instantiateModelsToScene(
+        name => `${ovPrefix}${name}`,
+        false,
+        { doNotInstantiate: true },
+      );
+      for (const node of ov.rootNodes) node.parent = root;
+      const ovNodes = new Map<string, TransformNode>();
+      for (const node of ov.rootNodes) {
+        if (node instanceof TransformNode) {
+          const src = node.name.startsWith(ovPrefix) ? node.name.slice(ovPrefix.length) : node.name;
+          ovNodes.set(src, node);
+          for (const child of node.getChildTransformNodes(false)) {
+            const cSrc = child.name.startsWith(ovPrefix) ? child.name.slice(ovPrefix.length) : child.name;
+            ovNodes.set(cSrc, child);
+          }
+        }
+      }
+      return { ov, ovNodes };
+    });
+
     const clips = new Map<string, AnimationGroup>();
     clipEntries.forEach(([clipName], i) => {
       const container = animContainers[i];
       const source = container?.animationGroups[0];
       if (!source) return;
       const retargeted = retargetClip(source, container, `${prefix}${clipName}`, this.scene, nodesByName);
+      for (const { ovNodes } of overlayInstances) {
+        retargetClipInto(source, container, retargeted, ovNodes);
+      }
       clips.set(clipName, retargeted);
     });
 
@@ -132,6 +161,7 @@ export class RigLibrary {
       dispose() {
         for (const clip of clips.values()) clip.dispose();
         clips.clear();
+        for (const { ov } of overlayInstances) ov.dispose();
         instantiated.dispose();
         root.dispose();
       },
@@ -174,7 +204,16 @@ function retargetClip(
   nodesByName: Map<string, TransformNode>,
 ): AnimationGroup {
   const group = new AnimationGroup(name, scene);
+  retargetClipInto(source, sourceContainer, group, nodesByName);
+  return group;
+}
 
+function retargetClipInto(
+  source: AnimationGroup,
+  sourceContainer: AssetContainer,
+  group: AnimationGroup,
+  nodesByName: Map<string, TransformNode>,
+): void {
   const targetHips = findHipsNode(nodesByName.values());
   const sourceHips = findHipsNode(sourceContainer.transformNodes);
   const hipsScale = targetHips && sourceHips && Math.abs(sourceHips.position.y) > 1e-4
@@ -204,7 +243,6 @@ function retargetClip(
       }
     }
   }
-  return group;
 }
 
 function isHipsName(name: string): boolean {

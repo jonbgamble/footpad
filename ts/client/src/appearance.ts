@@ -27,6 +27,7 @@ export interface ArchetypeSpec {
 
 export interface OutfitAsset {
   mesh: string;
+  overlays?: string[];
   textures?: Record<string, string>;
 }
 
@@ -108,6 +109,7 @@ export function createAppearanceActorFactory(
       }
 
       const meshUrl = assetUrl(outfitAsset.mesh);
+      const overlayUrls = (outfitAsset.overlays ?? []).map(p => assetUrl(p));
       const clipUrls = Object.fromEntries(
         Object.entries(arch.clips).map(([k, p]) => [k, assetUrl(p)]),
       );
@@ -120,7 +122,7 @@ export function createAppearanceActorFactory(
         .filter((e): e is readonly [GearSlot, GearSpec] => e !== undefined);
 
       Promise.all([
-        library!.instantiate(`${unit.id}-${gen}`, meshUrl, clipUrls),
+        library!.instantiate(`${unit.id}-${gen}`, meshUrl, clipUrls, overlayUrls),
         ...equipEntries.map(([slot, item]) =>
           library!.instantiateStatic(`${unit.id}-${gen}-${slot}`, assetUrl(item.mesh))
         ),

@@ -1,6 +1,6 @@
 # Base Models & Rigging Guide
 
-Workflow for creating, rigging, and normalizing base character and creature models for Footpad. See [README.md](README.md) for asset directory layout and `<kind>.<descriptor>.<splits>.<ext>` naming, [OUTFITS.md](OUTFITS.md) for dressing humanoid models, and [bin/README.md](bin/README.md) for asset CLI flags.
+Workflow for creating, rigging, and normalizing base character and creature models for Footpad. See [README.md](README.md) for asset directory layout, body-folder grouping, and `<kind>.<descriptor>.<splits>.<ext>` naming, [outfits.md](outfits.md) for dressing humanoid models, [armor.md](armor.md) for skinned armor overlays, and [bin/README.md](bin/README.md) for asset CLI flags.
 
 ---
 
@@ -19,7 +19,7 @@ Never hand-roll Mixamo rest poses—Mixamo clips store absolute local bone quate
 
 1. **Generate unrigged T-pose `.obj`s:** Adjust MPFB2 phenotype params (`SPECS`) in `assets/bin/generate-base-humans.py` and run `blender --background --python assets/bin/generate-base-humans.py` to emit decimated T-pose `.obj`s (with eyes/brows and named material slots) into `assets/inbox/`.
 2. **Auto-rig at Mixamo:** Upload each `.obj` to Mixamo's auto-rigger, download **FBX Binary** in **T-Pose**, and save the rigged `.fbx`s in `assets/mesh/`.
-3. **Reimport to canonical `.blend` + runtime `.glb`:** Import the Mixamo `.fbx` in Blender, clear its 2-frame T-pose action, scale 100× back to meters (Mixamo treats unitless `.obj` uploads as centimeters, returning ~0.018 m meshes) and ground at `Z = 0` in Blender, restore named material slots (`body`, `sclera`, `iris`, `pupil`, `brows`) from the source `.obj`, save `assets/mesh/unit.<species-variant>.mesh.blend` (e.g. `unit.human-female.mesh.blend`), and export `www/mesh/unit.<species-variant>.mesh.glb` (or split via `assets/bin/convert-asset.mjs`).
+3. **Reimport to canonical `.blend` + runtime `.glb`:** Import the Mixamo `.fbx` in Blender, clear its 2-frame T-pose action, scale 100× back to meters (Mixamo treats unitless `.obj` uploads as centimeters, returning ~0.018 m meshes) and ground at `Z = 0` in Blender, restore named material slots (`body`, `sclera`, `iris`, `pupil`, `brows`) from the source `.obj`, save `assets/mesh/unit.<species-variant>/unit.<species-variant>.mesh.blend` (e.g. `unit.human-female-v1/unit.human-female.mesh.blend`), and export the matching runtime `.glb` under `www/mesh/` (or split via `assets/bin/convert-asset.mjs`).
 
 ---
 

@@ -1,19 +1,28 @@
 # Asset Organization & Naming
 
-Conventions for Footpad's asset storage, naming, and runtime prop/map architecture. See [MODELS.md](MODELS.md) for base rigs, [OUTFITS.md](OUTFITS.md) for wearable outfits/dyes, [MAPS.md](MAPS.md) for tactical map internals, and [bin/README.md](bin/README.md) for the Blender conversion CLI.
+Conventions for Footpad's asset storage, naming, and runtime prop/map architecture. See [models.md](models.md) for base rigs, [outfits.md](outfits.md) for wearable outfits/dyes, [armor.md](armor.md) for the skinned armor overlay pipeline, [maps.md](maps.md) for tactical map internals, and [bin/README.md](bin/README.md) for the Blender conversion CLI.
+
+## Body-Folder Convention (Unit Meshes & Overlays) - this section has been recently dumped in, keep an eye out for a better home or simply remove some of this once we develop familiarity with the process.
+
+- **Folder per body archetype:** Group each base body mesh together with every outfit/armor overlay raycast against it under `mesh/unit.<species-variant>/` (mirrored in `assets/mesh/` and `www/mesh/`).
+- **What stays inside the body folder:** Only body-coupled meshes — the base body `.glb`/`.blend` and any skinned armor/clothing overlays generated against that exact body shape. If a body changes, regenerate the overlays in its folder.
+- **What stays shared in top-level `www/tex/`:** Tileable/procedural swatches (leather, cloth, metal, terrain, props) that don't depend on body geometry. Do not duplicate them per body folder.
+- **Head attachments (`mesh/shared/`):** Hair lives outside body folders and attaches to `mixamorig:Head` across all compatible bodies. Brows and lashes can also be shared when bodies keep the same head shape; regenerate them per head shape if facial geometry changes.
+- **Lips & makeup:** Paint/composite onto MPFB2's canonical `body` UV map (or use a tinted alpha decal) rather than floating mesh strips so they transfer across bodies sharing the UV layout and support runtime color tinting.
+- **Current status:** `unit.human-female.mesh.glb`, `unit.human-male.mesh.glb`, and `unit.rogue-leather-f.mesh.glb` still sit flat in `www/mesh/` until the next body reorganization pass. Generation scripts have not been updated. IMPORTANT - at some point we probably need a "regenerate all outfits for a single base model" nuclear option script cli arg that runs all armor gen scripts for a new or updated body mesh.
 
 ## 1. Directory Layout
 
 Offline sources live under `assets/`; client-ready runtime outputs mirror the same split under `www/` (never serving `assets/*`):
 
-- `mesh/` — mesh-only `.glb`s (rest pose, no animations, externalized `.webp` textures).
+- `mesh/` — mesh-only `.glb`s (rest pose, no animations, externalized `.webp` textures). Props sit flat; unit bodies and their coupled overlays move into per-body folders (`mesh/unit.<species-variant>/`) with shared bone-socket gear/hair under `mesh/shared/`.
 - `anim/` — rig-only animation clip `.glb`s for shared skeletons (e.g. Mixamo humanoids).
-- `tex/` — standalone `.webp` textures.
+- `tex/` — standalone `.webp` textures (shared tileable outfit swatches, props, terrain).
 - `bundles/` — consolidated `.glb`s containing more than one split (`mesh-anim`, `mesh-tex`, `mesh-anim-tex`). Used for assets whose animations are bespoke rather than retargeted (animated props, standalone creatures) or whose textures remain embedded.
 - `maps/` _(runtime under `www/maps/`)_ — hand-editable JSON prop catalogs and `MapDef` files shared by the browser client and Node shard.
 - `inbox/` _(offline under `assets/inbox/`)_ — unsplit imports and reference art.
 
-Keep directories flat for now.
+Keep `anim/`, `tex/`, and `bundles/` flat for now.
 
 ## 2. Filename Convention
 

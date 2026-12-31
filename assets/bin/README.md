@@ -48,7 +48,7 @@ Flags:
 
 ## UVs, Textures & Modular Gear Strategy
 
-Texture PNGs contain no layout metadata—each mesh vertex stores normalized UV coordinates `(u, v) ∈ [0, 1]²` (`TEXCOORD_0` in glTF), and the GPU interpolates them across triangles to sample diffuse, normal, and specular maps in lockstep. Maria uses a single combined atlas only because she is a monolithic stub mesh.
+Texture PNGs contain no layout metadata—each mesh vertex stores normalized UV coordinates `(u, v) ∈ [0, 1]²` (`TEXCOORD_0` in glTF), and the GPU interpolates them across triangles to sample diffuse, normal, and specular maps in lockstep.
 
 To avoid baking a texture permutation for every clothing/armor combination:
 
