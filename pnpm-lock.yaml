@@ -29,11 +29,8 @@ importers:
       lib:
         specifier: workspace:*
         version: link:../lib
-      server:
-        specifier: workspace:*
-        version: link:../shard
 
-  ts/dev:
+  ts/devServer:
     dependencies:
       '@types/node':
         specifier: ^24.0.0

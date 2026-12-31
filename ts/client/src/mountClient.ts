@@ -1,0 +1,118 @@
+import { jsUrl } from 'lib/asset';
+import type { MapDef, PropCatalog } from 'lib/map';
+import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
+import { createTacticalWorld } from 'lib/tacticalWorld';
+import type { TacticalWorld } from 'lib/world';
+import { createSandboxActorFactory } from './appearance.jig';
+import { Planner } from './planner';
+import { Playback, type UnitActorFactory } from './playback';
+import { createWorkerShardLink, Player, type ShardLink } from './player';
+import { mountTacticalHud, type TacticalHud } from './tacticalHud';
+
+export interface ClientOptions {
+  initialMapId?: string;
+  link?: ShardLink;
+  actorFactory?: UnitActorFactory;
+  onWorldLoaded?: (world: TacticalWorld, catalog: PropCatalog, map: MapDef) => void;
+}
+
+export interface ClientApp {
+  readonly root: HTMLElement;
+  readonly canvas: HTMLCanvasElement;
+  readonly playback: Playback;
+  readonly player: Player;
+  readonly planner: Planner;
+  readonly hud: TacticalHud;
+  readonly activeMapId: string | undefined;
+  startMission(jobId?: string): void;
+  dispose(): void;
+}
+
+/**
+ * Mounts a self-contained Footpad game client inside `container`.
+ * Owns its viewport canvas, Babylon scene, shard link, planner, and tactical HUD DOM,
+ * with zero knowledge of any surrounding editor/dev chrome.
+ */
+export function mountClient(container: HTMLElement, options: ClientOptions = {}): ClientApp {
+  const root = document.createElement('div');
+  root.className = 'client-area';
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'client-viewport';
+  root.append(canvas);
+  container.append(root);
+
+  const actorFactory = options.actorFactory ?? createSandboxActorFactory();
+  const playback = new Playback(canvas, actorFactory);
+  const link = options.link ?? createWorkerShardLink(jsUrl('shard.worker'));
+  const player = new Player(link, playback);
+  const planner = new Planner(player, playback);
+
+  let activeWorld: TacticalWorld | undefined;
+  let loadedMapId: string | undefined;
+  let loadingMapId: string | undefined;
+  let disposed = false;
+
+  const hud = mountTacticalHud(root, player, () => activeWorld);
+  const unsubHud = hud.subscribe(s => {
+    planner.selectUnit(s.selectedUnitId);
+    planner.setPace(s.pace);
+  });
+  const unsubPlanner = planner.subscribe(unitId => hud.selectUnit(unitId));
+
+  const ensureMapLoaded = (mapId: string) => {
+    if (disposed || mapId === loadedMapId || mapId === loadingMapId) return;
+    loadingMapId = mapId;
+    loadMapBundle(mapId)
+      .then(({ map, catalog }) => {
+        if (disposed || loadingMapId !== mapId) return;
+        loadedMapId = mapId;
+        loadingMapId = undefined;
+        activeWorld = createTacticalWorld(map, catalog);
+        playback.loadMap(map, catalog, activeWorld);
+        planner.setWorld(activeWorld);
+        options.onWorldLoaded?.(activeWorld, catalog, map);
+        hud.refresh();
+      })
+      .catch(err => {
+        if (disposed) return;
+        loadingMapId = undefined;
+        hud.setBanner('Load Error');
+        console.error(`Failed to load map "${mapId}":`, err);
+      });
+  };
+
+  const unsubMapSync = player.subscribe(snap => {
+    if (snap.mission?.mapId) ensureMapLoaded(snap.mission.mapId);
+  });
+
+  const initialMap = options.initialMapId ?? DEFAULT_SANDBOX_MAP;
+  ensureMapLoaded(initialMap);
+  player.startMission(initialMap);
+
+  return {
+    root,
+    canvas,
+    playback,
+    player,
+    planner,
+    hud,
+    get activeMapId() {
+      return loadedMapId;
+    },
+    startMission(jobId = loadedMapId ?? DEFAULT_SANDBOX_MAP) {
+      ensureMapLoaded(jobId);
+      player.startMission(jobId);
+    },
+    dispose() {
+      disposed = true;
+      unsubMapSync();
+      unsubHud();
+      unsubPlanner();
+      hud.dispose();
+      planner.dispose();
+      player.dispose();
+      root.remove();
+    },
+  };
+}

@@ -1,33 +1,20 @@
-import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import { isEditableTarget } from 'client/camera';
-import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'client/mapLoader';
+import { createBoardScene, isEditableTarget } from 'client/camera';
 import { MapRenderer } from 'client/mapRenderer';
 import { parseMapDef, parsePropCatalog } from 'lib/map';
+import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
+import type { EditorMode } from '../mode';
 import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer, serializeMapDef } from './fileIo';
 import { MapOverlay } from './mapOverlay';
 import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels';
 import { createBlankMap, MapStore } from './mapStore';
 import { type ActiveMapToolId, createPlacePropTool, createSculptTool, createSelectTool, createTestQueryTool,
   type MapTool, type SculptBrushOp, type ToolContext } from './mapTools';
-
-export interface EditorModeContext {
-  readonly scene: Scene;
-  readonly canvas: HTMLCanvasElement;
-  readonly camera: ArcRotateCamera;
-  readonly leftPanel: HTMLElement;
-  readonly rightPanel: HTMLElement;
-  readonly fileActions: HTMLElement;
-  readonly docStatus: HTMLElement;
-  setBoundsProvider(
-    fn: (() => { min: { x: number; z: number }; max: { x: number; z: number } }) | undefined,
-  ): void;
-}
 
 function createCheckerMaterial(scene: Scene): { mat: StandardMaterial; tex: DynamicTexture } {
   const tex = new DynamicTexture(
@@ -53,17 +40,36 @@ function createCheckerMaterial(scene: Scene): { mat: StandardMaterial; tex: Dyna
   return { mat, tex };
 }
 
-export interface EditorMode {
-  readonly id: string;
-  readonly label: string;
-  mount(ctx: EditorModeContext): Promise<() => void>;
-}
-
 export function createMapEditorMode(): EditorMode {
   return {
     id: 'map',
     label: 'Map',
+    route: '/editor',
     async mount(ctx) {
+      ctx.topbar.hidden = false;
+      ctx.leftPanel.hidden = false;
+      ctx.rightPanel.hidden = false;
+      ctx.bottomPanel.hidden = true;
+      ctx.stage.replaceChildren();
+      ctx.leftPanel.replaceChildren();
+      ctx.rightPanel.replaceChildren();
+      ctx.fileActions.replaceChildren();
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'editor-viewport';
+      const controlsEl = document.createElement('footer');
+      controlsEl.className = 'editor-controls';
+      const rotStepEl = document.createElement('span');
+      rotStepEl.textContent = '45°';
+      controlsEl.innerHTML =
+        '<div><strong>Camera:</strong> WASD pan · Q/E rotate · Right-Drag/Wheel orbit, tilt &amp; zoom &nbsp;|&nbsp; <strong>Edit:</strong> Ctrl+S save · Ctrl+Z/Y undo/redo · Del delete</div>';
+      const toolHintLine = document.createElement('div');
+      toolHintLine.innerHTML =
+        '<strong>Select:</strong> Click pick · Drag move · X/Y/Z rotate <span class="rot-step-slot"></span> (Shift: 5°) &nbsp;|&nbsp; <strong>Sculpt:</strong> Drag brush · Shift invert Raise/Lower &nbsp;|&nbsp; <strong>Place/Test:</strong> Click surface';
+      toolHintLine.querySelector('.rot-step-slot')!.replaceWith(rotStepEl);
+      controlsEl.append(toolHintLine);
+      ctx.stage.append(canvas, controlsEl);
+
       let initial: Awaited<ReturnType<typeof loadMapBundle>>;
       try {
         initial = await loadMapBundle(DEFAULT_SANDBOX_MAP);
@@ -72,11 +78,16 @@ export function createMapEditorMode(): EditorMode {
       }
 
       const store = new MapStore(initial.map, initial.catalog);
-      const overlay = new MapOverlay(ctx.scene);
+      const { engine, scene, camera } = createBoardScene(canvas, {
+        getBounds: () => store.snapshot.map.bounds,
+      });
+      const resizeObs = new ResizeObserver(() => engine.resize());
+      resizeObs.observe(canvas);
+      engine.runRenderLoop(() => scene.render());
+
+      const overlay = new MapOverlay(scene);
       let renderer: MapRenderer | undefined;
       let checkerTex: DynamicTexture | undefined;
-
-      ctx.setBoundsProvider(() => store.snapshot.map.bounds);
 
       const opts: PanelOptions = {
         gridSnap: 0.5,
@@ -103,9 +114,9 @@ export function createMapEditorMode(): EditorMode {
       let activeTool: MapTool = tools.select;
 
       const makeToolCtx = (): ToolContext => ({
-        scene: ctx.scene,
-        canvas: ctx.canvas,
-        camera: ctx.camera,
+        scene,
+        canvas,
+        camera,
         store,
         overlay,
         getRenderer: () => renderer,
@@ -311,9 +322,9 @@ export function createMapEditorMode(): EditorMode {
       const rebuildVisuals = () => {
         const snap = store.snapshot;
         renderer?.dispose();
-        renderer = new MapRenderer(ctx.scene, snap.map, snap.catalog);
+        renderer = new MapRenderer(scene, snap.map, snap.catalog);
         const oldMat = renderer.ground.material;
-        const next = createCheckerMaterial(ctx.scene);
+        const next = createCheckerMaterial(scene);
         checkerTex = next.tex;
         renderer.ground.material = next.mat;
         oldMat?.dispose(false, true);
@@ -321,10 +332,8 @@ export function createMapEditorMode(): EditorMode {
         overlay.sync(snap.map, snap.catalog, snap.selection, opts);
       };
 
-      const rotStepEl = document.getElementById('cheat-rot-step');
       let shiftHeld = false;
       const syncCheatSheet = () => {
-        if (!rotStepEl) return;
         const propSelected = store.snapshot.selection?.kind === 'prop';
         rotStepEl.textContent = shiftHeld && propSelected ? '5°' : '45°';
       };
@@ -354,12 +363,12 @@ export function createMapEditorMode(): EditorMode {
         syncCheatSheet();
       });
 
-      const pointerObs = ctx.scene.onPointerObservable.add(info => {
+      const pointerObs = scene.onPointerObservable.add(info => {
         const tctx = makeToolCtx();
         if (info.type === PointerEventTypes.POINTERDOWN && info.event.button === 0) {
-          activeTool.onPointerDown?.(tctx, ctx.scene.pointerX, ctx.scene.pointerY, info.event.shiftKey);
+          activeTool.onPointerDown?.(tctx, scene.pointerX, scene.pointerY, info.event.shiftKey);
         } else if (info.type === PointerEventTypes.POINTERMOVE) {
-          activeTool.onPointerMove?.(tctx, ctx.scene.pointerX, ctx.scene.pointerY, info.event.shiftKey);
+          activeTool.onPointerMove?.(tctx, scene.pointerX, scene.pointerY, info.event.shiftKey);
         } else if (info.type === PointerEventTypes.POINTERUP && info.event.button === 0) {
           activeTool.onPointerUp?.(tctx);
         }
@@ -438,16 +447,27 @@ export function createMapEditorMode(): EditorMode {
 
       activeTool.activate?.(makeToolCtx());
 
-      return () => {
-        abort.abort();
-        ctx.scene.onPointerObservable.remove(pointerObs);
-        activeTool.deactivate?.(makeToolCtx());
-        unsub();
-        overlay.dispose();
-        renderer?.dispose();
-        ctx.fileActions.replaceChildren();
-        ctx.leftPanel.replaceChildren();
-        ctx.rightPanel.replaceChildren();
+      return {
+        canUnmount: () =>
+          !store.snapshot.dirty
+          || confirm(`Discard unsaved changes to "${store.snapshot.map.id}"?`),
+        dispose() {
+          abort.abort();
+          scene.onPointerObservable.remove(pointerObs);
+          activeTool.deactivate?.(makeToolCtx());
+          unsub();
+          overlay.dispose();
+          renderer?.dispose();
+          resizeObs.disconnect();
+          scene.dispose();
+          engine.dispose();
+          ctx.docStatus.textContent = '';
+          ctx.docStatus.className = '';
+          ctx.fileActions.replaceChildren();
+          ctx.leftPanel.replaceChildren();
+          ctx.rightPanel.replaceChildren();
+          ctx.stage.replaceChildren();
+        },
       };
     },
   };

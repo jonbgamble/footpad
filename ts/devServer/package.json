@@ -1,5 +1,5 @@
 {
-  "name": "dev",
+  "name": "devServer",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -7,5 +7,5 @@
     "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
   },
   "dependencies": { "@types/node": "^24.0.0" },
-  "build": { "dev": "src/dev.server.ts" }
+  "build": { "dev": "src/devServer.ts" }
 }

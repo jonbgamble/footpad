@@ -72,7 +72,7 @@ export class Playback implements PlaybackHost {
   ground: Mesh;
   private readonly engine: Engine;
   private readonly actors = new Map<UnitId, UnitActor>();
-  private readonly onResize = () => this.engine.resize();
+  private readonly resizeObs: ResizeObserver;
   private mapRenderer?: MapRenderer;
   private world?: TacticalWorld;
   private cancelTween?: () => void;
@@ -91,7 +91,8 @@ export class Playback implements PlaybackHost {
     this.ground.material = createBoardMaterial(this.scene, BOARD_SIZE, BOARD_SIZE);
 
     this.engine.runRenderLoop(() => this.scene.render());
-    window.addEventListener('resize', this.onResize);
+    this.resizeObs = new ResizeObserver(() => this.engine.resize());
+    this.resizeObs.observe(canvas);
   }
 
   loadMap(map: MapDef, catalog: PropCatalog, world?: TacticalWorld): void {
@@ -162,7 +163,7 @@ export class Playback implements PlaybackHost {
     this.mapRenderer?.dispose();
     for (const actor of this.actors.values()) actor.dispose();
     this.actors.clear();
-    window.removeEventListener('resize', this.onResize);
+    this.resizeObs.disconnect();
     this.scene.dispose();
     this.engine.dispose();
   }

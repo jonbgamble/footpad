@@ -120,6 +120,7 @@ export class ShardServer {
     const state: MissionState = {
       id,
       mapId: resolved?.map.id,
+      round: 1,
       phase: 'planning',
       turn: 'player',
       units,
@@ -169,6 +170,7 @@ export class ShardServer {
     for (const unit of session.state.units) {
       if (unit.ownerId !== ENV_OWNER_ID) unit.ap = unit.maxAp;
     }
+    session.state.round += 1;
     session.state.turn = 'player';
     session.state.phase = 'planning';
     this.broadcast(

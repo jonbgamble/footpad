@@ -33,11 +33,11 @@ Path resolution (micromatch globs supported):
 String or array of package-relative browser entry points.
 
 - Emits flat ESM bundles into `www/js/<name>.<HASH>.js` (+ shared `lib.<HASH>.js` chunks).
-- **Rule:** prefix every entry filename with `<pkg>.` (e.g. `client.main.ts`, `client.shard.worker.ts`) to avoid flat-dir collisions.
+- **Rule:** name a package's primary bundled entry `<pkg>.ts` (`client.ts`, `editor.ts`) and prefix any secondary bundled entry with `<pkg>.` (`shard.worker.ts`) so emitted bundle URLs trace back to their source package and avoid flat-dir collisions. Non-entry basenames are unsegmented `camelCase` (multi-segment extensions like `.worker.ts` and `.jig.ts` are fine).
 
 ### `dev`
 
-Package-relative Node entry point (e.g. `src/dev.server.ts`). Bundled separately for Node without code splitting to `ts/.build/build/dev.server.mjs`, and restarted by `-d` whenever rebuilt cleanly.
+Package-relative Node entry point (e.g. `src/devServer.ts` in `ts/devServer`). Bundled separately for Node without code splitting to `ts/.build/build/devServer.mjs`, and restarted by `-d` whenever rebuilt cleanly.
 
 ### `sync`
 
@@ -55,5 +55,5 @@ String, array, or `{ "path": "<glob>", "catalog"?: "<path>" }`.
 
 - `www/manifest.json`: relative symlink to `hashed/manifest.<hash>.json`, containing `info`, `js`, and `hashed` maps.
 - The `-d` dev server resolves `www/manifest.json` and injects `<link id="footpad-manifest" rel="preload" as="fetch" crossorigin href="...">`, stylesheet, `modulepreload` chunks, and entry script into `<head>`.
-- Call `await initManifest()` at entry startup (`ts/client/src/asset.ts`) on both main thread and Web Worker so `assetUrl()` and `jsUrl()` resolve identical hashed URLs.
+- Call `await initManifest()` at entry startup (`lib/asset`) on both main thread and Web Worker so `assetUrl()` and `jsUrl()` resolve identical hashed URLs.
 - `/assets/hashed/*` and `/assets/js/*` are served `immutable`.

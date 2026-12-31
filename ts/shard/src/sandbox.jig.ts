@@ -1,5 +1,5 @@
 /**
- * THROW-AWAY DEV HARNESS: starter squad, placeholder safehouse job, and interrupt test hook
+ * THROW-AWAY JIG: starter squad, placeholder safehouse job, and interrupt test hook
  * for exercising tactical sandbox movement, LOS, and interrupt playback before real jobs/encounters exist.
  *
  * Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
@@ -8,10 +8,9 @@ import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState,
   type UnitState } from 'lib/gameJunk';
 import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
+import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
 import { unitToVolume } from 'lib/tacticalWorld';
-import type { InterruptPayload, MapResolver, MissionSession, ShardConfig } from './shard.ts';
-
-export const DEFAULT_SANDBOX_MAP_ID = 'clearing';
+import type { InterruptPayload, MapResolver, MissionSession, ShardConfig } from './shardServer.ts';
 
 export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[] {
   let baseX = 0;
@@ -28,9 +27,9 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
   return [
     {
       id: 'u1',
-      name: 'Footpad',
+      name: 'Rowan',
       ownerId,
-      position: { x: baseX - 3, y: 0, z: baseZ },
+      position: { x: baseX - 3.6, y: 0, z: baseZ - 1.4 },
       facing: Math.PI / 2,
       ap: 6,
       maxAp: 6,
@@ -39,9 +38,31 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
     },
     {
       id: 'u2',
+      name: 'Vesper',
+      ownerId,
+      position: { x: baseX - 2.8, y: 0, z: baseZ + 0.1 },
+      facing: Math.PI / 2,
+      ap: 5,
+      maxAp: 5,
+      moveRate: 5.4,
+      appearance: { archetype: 'human-m', outfit: 'base' },
+    },
+    {
+      id: 'u3',
+      name: 'Bram',
+      ownerId,
+      position: { x: baseX - 4.1, y: 0, z: baseZ + 1.5 },
+      facing: Math.PI / 2,
+      ap: 4,
+      maxAp: 4,
+      moveRate: 4.5,
+      appearance: { archetype: 'human-m', outfit: 'base' },
+    },
+    {
+      id: 'g1',
       name: 'Guard',
       ownerId: ENV_OWNER_ID,
-      position: { x: baseX + 3, y: 0, z: baseZ },
+      position: { x: baseX + 3.2, y: 0, z: baseZ },
       facing: -Math.PI / 2,
       ap: 3,
       maxAp: 3,
@@ -105,12 +126,12 @@ export function evaluateSandboxInterrupt(
   return undefined;
 }
 
-export function createDevSandboxConfig(
+export function createSandboxConfig(
   loadBundle: (mapId: string) => Promise<{ map: MapDef; catalog: PropCatalog }>,
 ): ShardConfig {
   const cache = new Map<string, Promise<{ map: MapDef; catalog: PropCatalog }>>();
   const resolveMap: MapResolver = jobId => {
-    const mapId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_MAP_ID;
+    const mapId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_MAP;
     let pending = cache.get(mapId);
     if (!pending) {
       pending = loadBundle(mapId).catch(err => {

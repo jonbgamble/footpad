@@ -7,5 +7,5 @@
     "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
   },
   "dependencies": { "@babylonjs/core": "^9.40.0", "client": "workspace:*", "lib": "workspace:*" },
-  "build": { "bundle": ["src/editor.main.ts"] }
+  "build": { "bundle": ["src/editor.ts"], "hash": ["/www/css/editor.css"] }
 }

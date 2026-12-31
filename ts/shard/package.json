@@ -1,10 +1,11 @@
 {
-  "name": "server",
+  "name": "shard",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
     "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
   },
-  "dependencies": { "lib": "workspace:*" }
+  "dependencies": { "lib": "workspace:*" },
+  "build": { "bundle": ["src/shard.worker.ts"] }
 }

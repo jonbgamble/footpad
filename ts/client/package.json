@@ -6,14 +6,16 @@
   "exports": {
     "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
   },
-  "dependencies": {
-    "@babylonjs/core": "^9.40.0",
-    "@babylonjs/loaders": "^9.40.0",
-    "lib": "workspace:*",
-    "server": "workspace:*"
-  },
+  "dependencies": { "@babylonjs/core": "^9.40.0", "@babylonjs/loaders": "^9.40.0", "lib": "workspace:*" },
   "build": {
-    "bundle": ["src/client.main.ts", "src/client.shard.worker.ts"],
-    "hash": ["/www/css/**", "/www/mesh/**", "/www/anim/**", "/www/tex/**", "/www/bundles/**", "/www/maps/**"]
+    "bundle": ["src/client.ts"],
+    "hash": [
+      "/www/css/client.css",
+      "/www/mesh/**",
+      "/www/anim/**",
+      "/www/tex/**",
+      "/www/bundles/**",
+      "/www/maps/**"
+    ]
   }
 }

@@ -1,12 +1,13 @@
 # Shared Map Architecture
 
-Design notes for the map representation shared between the gameplay server (`ts/server`), browser client (`ts/client`), and pure shared core (`ts/lib`).
+Design notes for the map representation shared between the gameplay shard (`ts/shard`), browser client (`ts/client`), and pure shared core (`ts/lib`).
 
 ## Package Boundaries
 
-- **`ts/lib`** — Pure TypeScript; zero Babylon, DOM, or Node dependencies. Owns wire protocol, `MapDef` / collider schemas, and `TacticalWorld` spatial queries (ground sampling, raycasts, LOS, collision, pathfinding).
-- **`ts/server`** — Depends on `ts/lib`. Owns `ShardServer`, maneuver/interrupt resolution, AI, and Node transport. Transport-agnostic so the browser Web Worker can run the same shard for single-player.
-- **`ts/client`** — Depends on `ts/lib` + Babylon.js (and `ts/server` for the local worker entry). Renders `MapDef` visuals and queries the same `TacticalWorld` locally for lag-free planning previews.
+- **`ts/lib`** — Pure TypeScript; zero Babylon, DOM, or Node dependencies. Owns wire protocol, manifest/map loaders, `MapDef` / collider schemas, and `TacticalWorld` spatial queries (ground sampling, raycasts, LOS, collision, pathfinding).
+- **`ts/shard`** — Depends on `ts/lib`. Owns `ShardServer`, maneuver/interrupt resolution, AI, Node transport, and `shard.worker.ts` so the browser Web Worker runs the same shard for single-player.
+- **`ts/client`** — Depends on `ts/lib` + Babylon.js (never `ts/shard`). Self-contained, embeddable game client (`mountClient`) that renders `MapDef` visuals and queries `TacticalWorld` locally for lag-free planning previews.
+- **`ts/editor`** — Depends on `ts/client` + `ts/lib` + Babylon.js. Browser authoring & dev workspace (`sandbox/`, `maps/`, etc.) that embeds `mountClient` or mounts dedicated authoring tools.
 
 ## Core Principles
 
@@ -39,7 +40,7 @@ The schema and query API support 3D elevation from day one so multi-story interi
 - **`sampleGround(x, z, yHint)`** returns the highest walkable surface at or below `yHint + stepHeight`, cleanly disambiguating stacked floors.
 - **Phased rollout:**
   1. _Phase 1 (implemented):_ Flat/heightfield terrain, 3D raycasts and LOS, and single-layer continuous A\* + string-pulling pathfinding.
-  2. _Phase 2:_ Upgrade `findPath` internals to a multi-layer navmesh / layered waypoint graph for stairs, ladders, and overlapping decks—no changes to `MapDef`, `TacticalWorld`, `ts/server`, or `ts/client`.
+  2. _Phase 2:_ Upgrade `findPath` internals to a multi-layer navmesh / layered waypoint graph for stairs, ladders, and overlapping decks—no changes to `MapDef`, `TacticalWorld`, `ts/shard`, or `ts/client`.
 
 ### 4. Spatial Indexing & Dynamic Obstacles
 

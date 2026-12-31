@@ -4,7 +4,11 @@ Footpad is a browser-based, open source, fantasy tactics game with character pro
 
 See [docs/](docs/) for design notes, architecture, and lore.
 
-If you stumbled here looking for something playable, we're not there yet. Footpad is crawling out of proof of concept into the engine creation and refinement stage. I won't say no to quality, bespoke art and 3d models, I'm not expecting contributors anytime soon.
+If you stumbled here looking for something playable, we're not there yet. Footpad is currently crawling out of proof of concept into the engine creation and refinement stage. I wouldn't say no to quality, bespoke art and 3d models, none of which I have yet.. but I'm not expecting contributors anytime soon.
+
+Here is the state of things (dev sandbox, not game UI):
+
+![Dev sandbox](./docs/footpad-sandbox.jpg)
 
 i.e. This public Github repo is mostly a free backup service for me. But do check back in nine months!
 

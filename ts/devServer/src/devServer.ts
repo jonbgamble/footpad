@@ -19,20 +19,37 @@ const mime: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
 };
 
-const ROUTES: Record<string, { html: string; css: string; entry: string }> = {
-  '/': { html: 'index.html', css: 'css/index.css', entry: 'client.main' },
-  '/index.html': { html: 'index.html', css: 'css/index.css', entry: 'client.main' },
-  '/editor': { html: 'editor.html', css: 'css/editor.css', entry: 'editor.main' },
-  '/editor.html': { html: 'editor.html', css: 'css/editor.css', entry: 'editor.main' },
+interface RouteSpec {
+  html: string;
+  css: string[];
+  entry: string;
+}
+
+const CLIENT_ROUTE: RouteSpec = { html: 'index.html', css: ['css/client.css'], entry: 'client' };
+const EDITOR_ROUTE: RouteSpec = {
+  html: 'editor.html',
+  css: ['css/client.css', 'css/editor.css'],
+  entry: 'editor',
+};
+
+const ROUTES: Record<string, RouteSpec> = {
+  '/': EDITOR_ROUTE,
+  '/editor': EDITOR_ROUTE,
+  '/editor.html': EDITOR_ROUTE,
+  '/play': CLIENT_ROUTE,
+  '/index.html': CLIENT_ROUTE,
 };
 
 interface ManifestData {
+  info?: { commit?: string; debug?: boolean };
   js?: Record<string, string | { hash?: string; imports?: string[] }>;
   hashed?: Record<string, string | { hash?: string }>;
 }
@@ -149,16 +166,18 @@ function createHandler(cfg: ServerConfig) {
     return cachedManifest;
   }
 
-  async function renderPage(htmlFile: string, cssAsset: string, entryKey: string): Promise<string | null> {
-    const indexPath = join(cfg.htmlOutDir, htmlFile);
-    const [template, resolved] = await Promise.all([readFile(indexPath, 'utf8'), getManifest()]);
+  async function renderPage(route: RouteSpec, forceProd: boolean): Promise<string | null> {
+    const resolved = await getManifest();
     if (!resolved) return null;
     const { data: manifest, url: manifestUrl } = resolved;
-    const styleUrl = hashedAssetUrl(manifest, cssAsset);
-    const mainJs = jsEntry(manifest, entryKey);
+    const activeRoute = route === EDITOR_ROUTE && (forceProd || manifest.info?.debug === false)
+      ? CLIENT_ROUTE
+      : route;
+    const template = await readFile(join(cfg.htmlOutDir, activeRoute.html), 'utf8');
+    const mainJs = jsEntry(manifest, activeRoute.entry);
     const headTags = [
       `<link id="footpad-manifest" rel="preload" as="fetch" crossorigin href="${manifestUrl}">`,
-      `<link rel="stylesheet" href="${styleUrl}">`,
+      ...activeRoute.css.map(css => `<link rel="stylesheet" href="${hashedAssetUrl(manifest, css)}">`),
       ...(logScript ? [`<script>${logScript}</script>`] : []),
       ...mainJs.imports.map(imp => `<link rel="modulepreload" href="/assets/js/${imp}">`),
       `<script type="module" src="${mainJs.url}"></script>`,
@@ -211,9 +230,11 @@ function createHandler(cfg: ServerConfig) {
   }
 
   return async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let url: URL;
     let pathname: string;
     try {
-      pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+      url = new URL(req.url ?? '/', 'http://localhost');
+      pathname = decodeURIComponent(url.pathname);
     } catch {
       res.writeHead(400).end('Bad Request');
       return;
@@ -231,7 +252,7 @@ function createHandler(cfg: ServerConfig) {
     const route = ROUTES[pathname];
     if (route) {
       try {
-        const html = await renderPage(route.html, route.css, route.entry);
+        const html = await renderPage(route, url.searchParams.has('prod'));
         if (!html) {
           res
             .writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' })

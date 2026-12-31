@@ -7,7 +7,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF/2.0';
-import { assetUrl } from './asset';
+import { assetUrl } from 'lib/asset';
 
 const BLEND_SPEED = 0.15;
 

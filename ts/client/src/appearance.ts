@@ -6,8 +6,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import { assetUrl } from 'lib/asset';
 import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
-import { assetUrl } from './asset';
 import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback';
 import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig';
 

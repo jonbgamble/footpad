@@ -1,21 +1,15 @@
-import { type MapDef, parseMapDef, parsePropCatalog, type PropCatalog } from 'lib/map';
-import { assetUrl } from './asset';
+import { assetUrl, fetchAssetJson } from './asset.ts';
+import { type MapDef, parseMapDef, parsePropCatalog, type PropCatalog } from './map.ts';
 
 export const DEFAULT_SANDBOX_MAP = 'clearing';
 export const DEFAULT_PROP_CATALOG = 'maps/props.json';
 
-async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
-  return res.json();
-}
-
 export async function loadPropCatalog(path = DEFAULT_PROP_CATALOG): Promise<PropCatalog> {
-  return parsePropCatalog(await fetchJson(assetUrl(path)));
+  return parsePropCatalog(await fetchAssetJson(assetUrl(path)));
 }
 
 export async function loadMapDef(mapId: string): Promise<MapDef> {
-  return parseMapDef(await fetchJson(assetUrl(`maps/${mapId}.json`)));
+  return parseMapDef(await fetchAssetJson(assetUrl(`maps/${mapId}.json`)));
 }
 
 export async function loadMapBundle(

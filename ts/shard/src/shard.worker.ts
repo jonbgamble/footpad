@@ -1,17 +1,17 @@
+import { initManifest } from 'lib/asset';
+import { loadMapBundle } from 'lib/mapLoader';
 import type { ClientMessage, ShardMessage } from 'lib/protocol';
-import { createDevSandboxConfig } from 'server/dev-sandbox';
-import { ShardServer } from 'server/shard';
-import { initManifest } from './asset';
-import { loadMapBundle } from './mapLoader';
+import { createSandboxConfig } from './sandbox.jig.ts';
+import { ShardServer } from './shardServer.ts';
 
 interface WorkerScope {
   postMessage(msg: ShardMessage): void;
-  addEventListener(type: 'message', listener: (ev: MessageEvent<ClientMessage>) => void): void;
+  addEventListener(type: 'message', listener: (ev: { data: ClientMessage }) => void): void;
 }
 
 const scope = globalThis as unknown as WorkerScope;
 const shard = new ShardServer(
-  createDevSandboxConfig(async mapId => {
+  createSandboxConfig(async mapId => {
     await initManifest();
     return loadMapBundle(mapId);
   }),

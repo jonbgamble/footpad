@@ -1,8 +1,6 @@
 /**
- * THROW-AWAY DEV HARNESS: live LOS ray visualizer + tactical collider wireframe toggle
- * for verifying TacticalWorld queries in the viewport.
- *
- * Delete this file and remove its lines in ts/client/src/client.main.ts when real HUD/debug tools land.
+ * THROW-AWAY JIG: live LOS ray visualizer + tactical collider wireframe toggle
+ * for verifying TacticalWorld queries in the sandbox viewport.
  */
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -13,14 +11,14 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Planner } from 'client/planner';
+import type { Playback } from 'client/playback';
+import type { Player } from 'client/player';
 import { type PropCatalog, TacticalLayer } from 'lib/map';
 import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from 'lib/tacticalWorld';
 import type { TacticalWorld, UnitVolume } from 'lib/world';
-import type { Planner } from './planner';
-import type { Playback } from './playback';
-import type { Player } from './player';
 
-export function mountDevWorldDebug(
+export function mountWorldDebug(
   hudEl: HTMLElement,
   player: Player,
   planner: Planner,
@@ -29,23 +27,24 @@ export function mountDevWorldDebug(
   catalog: PropCatalog,
 ): () => void {
   const { scene } = playback;
-  let showLos = true;
+  let showLos = false;
   let showColliders = false;
   const losLines = new Map<string, LinesMesh>();
   let colliderRoot: TransformNode | undefined;
   let colliderMats: StandardMaterial[] = [];
 
   const panel = document.createElement('div');
-  panel.className = 'dev-worldDebug';
-  panel.style.cssText =
-    'margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;';
+  panel.className = 'section';
+
+  const title = document.createElement('div');
+  title.className = 'section-title';
+  title.textContent = 'World Debug';
 
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:10px;align-items:center;';
+  row.className = 'row';
 
   const mkToggle = (label: string, checked: boolean, onChange: (v: boolean) => void) => {
     const lbl = document.createElement('label');
-    lbl.style.cssText = 'display:flex;gap:4px;align-items:center;cursor:pointer;';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = checked;
@@ -55,7 +54,7 @@ export function mountDevWorldDebug(
   };
 
   const statusEl = document.createElement('div');
-  statusEl.style.cssText = 'margin-top:4px;opacity:0.85;font-family:monospace;font-size:11px;';
+  statusEl.className = 'hint';
 
   row.append(
     mkToggle('LOS rays', showLos, v => {
@@ -67,7 +66,7 @@ export function mountDevWorldDebug(
       syncColliders();
     }),
   );
-  panel.append(row, statusEl);
+  panel.append(title, row, statusEl);
   hudEl.append(panel);
 
   const clearLosLines = () => {
