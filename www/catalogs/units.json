@@ -1,0 +1,28 @@
+{
+  "human-female": {
+    "label": "Human Female",
+    "mesh": "mesh/unit.human-female/unit.human-female.mesh.glb",
+    "defaultIdle": "nervousIdle",
+    "clips": {
+      "walk": "anim/unit.humanoid-walk.anim.glb",
+      "idle": "anim/unit.humanoid-idle.anim.glb",
+      "nervousIdle": "anim/unit.humanoid-idle-nervous.anim.glb"
+    },
+    "sockets": {
+      "helm": { "bone": "mixamorig:Head" }
+    }
+  },
+  "human-male": {
+    "label": "Human Male",
+    "mesh": "mesh/unit.human-male/unit.human-male.mesh.glb",
+    "defaultIdle": "idle",
+    "clips": {
+      "walk": "anim/unit.humanoid-walk.anim.glb",
+      "idle": "anim/unit.humanoid-idle.anim.glb",
+      "nervousIdle": "anim/unit.humanoid-idle-nervous.anim.glb"
+    },
+    "sockets": {
+      "helm": { "bone": "mixamorig:Head" }
+    }
+  }
+}

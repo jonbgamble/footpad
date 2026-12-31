@@ -22,7 +22,8 @@ export interface RigInstance {
   readonly meshes: readonly AbstractMesh[];
   readonly clips: ReadonlyMap<string, AnimationGroup>;
   getNode(boneName: string): TransformNode | undefined;
-  play(clipName: string, loop?: boolean): boolean;
+  getPlaybackState(): { clipName: string; frame: number } | undefined;
+  play(clipName: string, loop?: boolean, startFrame?: number): boolean;
   pose(clipName: string, frame?: number): void;
   dispose(): void;
 }
@@ -132,6 +133,7 @@ export class RigLibrary {
 
     const meshes = root.getChildMeshes(false);
     let active: AnimationGroup | undefined;
+    let activeClipName: string | undefined;
 
     return {
       root,
@@ -140,13 +142,28 @@ export class RigLibrary {
       getNode(boneName) {
         return nodesByName.get(boneName);
       },
-      play(clipName, loop = true) {
+      getPlaybackState() {
+        if (!active || !activeClipName) return undefined;
+        const runtime = active.animatables[0]?.getAnimations()[0];
+        const frame = runtime?.currentFrame ?? active.from;
+        return { clipName: activeClipName, frame };
+      },
+      play(clipName, loop = true, startFrame) {
         const next = clips.get(clipName);
         if (!next) return false;
-        if (active === next && next.isPlaying) return true;
+        if (active === next && next.isPlaying && startFrame === undefined) return true;
+        const snap = !active || startFrame !== undefined;
         active?.stop();
         next.start(loop, 1, next.from, next.to, false);
+        if (snap) {
+          const frame = startFrame !== undefined
+            ? Math.max(next.from, Math.min(next.to, startFrame))
+            : next.from;
+          // Evaluate synchronously so newly instantiated rigs never render a frame in T-pose.
+          next.goToFrame(frame);
+        }
         active = next;
+        activeClipName = clipName;
         return true;
       },
       pose(clipName, frame) {
@@ -157,6 +174,7 @@ export class RigLibrary {
         clip.goToFrame(frame ?? clip.from);
         clip.pause();
         active = clip;
+        activeClipName = clipName;
       },
       dispose() {
         for (const clip of clips.values()) clip.dispose();

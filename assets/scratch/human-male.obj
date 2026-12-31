@@ -1,7 +1,7 @@
 # Blender 5.3.1
 # www.blender.org
-mtllib human-m.mtl
-o human-m
+mtllib human-male.mtl
+o human-male
 v -0.038514 1.772582 0.151267
 v -0.031909 1.772967 0.153303
 v -0.041113 1.773285 0.151105

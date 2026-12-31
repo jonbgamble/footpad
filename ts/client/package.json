@@ -11,6 +11,7 @@
     "bundle": ["src/client.ts"],
     "hash": [
       "/www/css/client.css",
+      "/www/catalogs/**",
       "/www/mesh/**",
       "/www/anim/**",
       "/www/tex/**",

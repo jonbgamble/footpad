@@ -2,8 +2,8 @@
 via MPFB2 with named material slots (body, sclera, iris, pupil, brows).
 
 Produces:
-  assets/inbox/human-f.obj (+ .mtl)
-  assets/inbox/human-m.obj (+ .mtl)
+  assets/scratch/human-female.obj (+ .mtl)
+  assets/scratch/human-male.obj (+ .mtl)
 
 Run via:
   blender --background --python assets/bin/generate-base-humans.py
@@ -19,11 +19,11 @@ from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INBOX_DIR = REPO_ROOT / "assets" / "inbox"
+INBOX_DIR = REPO_ROOT / "assets" / "scratch"
 
 SPECS = [
     {
-        "name": "human-f",
+        "name": "human-female",
         "macro": {
             "gender": 0.0,
             "age": 0.50,
@@ -40,7 +40,7 @@ SPECS = [
         "target_tris": 6500,
     },
     {
-        "name": "human-m",
+        "name": "human-male",
         "macro": {
             "gender": 1.0,
             "age": 0.50,

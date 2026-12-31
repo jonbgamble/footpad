@@ -34,7 +34,7 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
       ap: 6,
       maxAp: 6,
       moveRate: 5,
-      appearance: { archetype: 'human-f', outfit: 'base' },
+      appearance: { archetype: 'human-female', outfit: 'base' },
     },
     {
       id: 'u2',
@@ -45,7 +45,7 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
       ap: 5,
       maxAp: 5,
       moveRate: 5.4,
-      appearance: { archetype: 'human-m', outfit: 'base' },
+      appearance: { archetype: 'human-male', outfit: 'base' },
     },
     {
       id: 'u3',
@@ -56,7 +56,7 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
       ap: 4,
       maxAp: 4,
       moveRate: 4.5,
-      appearance: { archetype: 'human-m', outfit: 'base' },
+      appearance: { archetype: 'human-male', outfit: 'base' },
     },
     {
       id: 'g1',
@@ -67,7 +67,7 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
       ap: 3,
       maxAp: 3,
       moveRate: 4.2,
-      appearance: { archetype: 'human-m', outfit: 'base' },
+      appearance: { archetype: 'human-male', outfit: 'base' },
     },
   ];
 }

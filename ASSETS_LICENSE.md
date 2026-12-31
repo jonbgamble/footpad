@@ -13,7 +13,7 @@ Unless noted otherwise, original 3D models, outfits, textures, maps, UI artwork,
 Third-party assets and assets generated through third-party services retain their respective upstream terms and are **not** relicensed under AGPLv3 or CC BY-SA 4.0:
 
 - **Mixamo (Adobe):** Character rigs, auto-rigged meshes, and animation clips exported from Mixamo (including `.fbx` files in `assets/mesh/` and `assets/anim/`, and runtime `.glb` files derived from them in `www/mesh/` and `www/anim/`) remain subject to Adobe / Mixamo's Terms of Use. They are included for use in Footpad and may not be extracted or redistributed as standalone open-source assets outside those terms.
-- **MPFB2 / MakeHuman:** Base human geometry generated with MPFB2 (`assets/inbox/`) originates from MakeHuman Community assets (CC0 1.0 upstream); once rigged via Mixamo, the resulting rigged files incorporate Mixamo skeleton/skinning data subject to Mixamo's terms.
+- **MPFB2 / MakeHuman:** Base human geometry generated with MPFB2 (`assets/scratch/`) originates from MakeHuman Community assets (CC0 1.0 upstream); once rigged via Mixamo, the resulting rigged files incorporate Mixamo skeleton/skinning data subject to Mixamo's terms.
 - **Music & Other External Media:** Any future third-party music, sound effects, fonts, or reference assets remain under the license granted by their respective authors/rightsholders.
 
 ## Self-Hosting & Forks

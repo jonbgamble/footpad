@@ -1,0 +1,40 @@
+{
+  "base": {
+    "label": "Base Body",
+    "baseTints": {
+      "default": {}
+    },
+    "byArchetype": {
+      "human-female": {},
+      "human-male": {}
+    }
+  },
+  "scout-corset": {
+    "label": "Scout Corset",
+    "baseTints": {
+      "default": {
+        "leatherPrimary": "#8e5728",
+        "leatherSecondary": "#5f3d26",
+        "clothPrimary": "#47413e",
+        "clothSecondary": "#787476",
+        "trousers": "#4a4d56",
+        "metal": "#eae8e3",
+        "lace": "#b76d25"
+      }
+    },
+    "byArchetype": {
+      "human-female": {
+        "overlays": ["mesh/unit.human-female/unit.scout-corset.mesh.glb"],
+        "textures": {
+          "leatherPrimary": "tex/unit.scout-corset-leather-primary.tex.webp",
+          "leatherSecondary": "tex/unit.scout-corset-leather-secondary.tex.webp",
+          "clothPrimary": "tex/unit.scout-corset-cloth-primary.tex.webp",
+          "clothSecondary": "tex/unit.scout-corset-cloth-secondary.tex.webp",
+          "trousers": "tex/unit.scout-corset-trousers.tex.webp",
+          "metal": "tex/unit.scout-corset-metal.tex.webp",
+          "lace": "tex/unit.scout-corset-lace.tex.webp"
+        }
+      }
+    }
+  }
+}

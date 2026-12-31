@@ -24,6 +24,7 @@ export type GearSlot = 'helm' | 'weapon' | 'offhand';
 export interface UnitAppearance {
   archetype: string;
   outfit: string;
+  baseTint?: string;
   equip?: Partial<Record<GearSlot, string>>;
   tints?: Record<string, string>;
 }

@@ -4,12 +4,20 @@ Offline source assets and conversion scripts under `assets/` that produce client
 
 ## Layout, Naming & 3-Way Split
 
-Follow [../README.md](../README.md) for folder layout (`mesh/`, `anim/`, `tex/`, `bundles/`, `maps/`, `inbox/`) and `<kind>.<descriptor>.<splits>.<ext>` naming with **general → specific** descriptors (for example `unit.human-female.mesh.glb` for specific character meshes, `unit.humanoid-walk.anim.glb` for shared retargetable animations, `prop.oak-tree-bark.tex.webp` for extracted textures, and `prop.windmill.mesh-anim.glb` under `bundles/`). Unsplit multi-part sources and reference images live in `assets/inbox/`.
+Follow [../README.md](../README.md) for folder layout and `<kind>.<descriptor>.<splits>.<ext>` naming with **general → specific** descriptors (for example `unit.human-female.mesh.glb` for specific character meshes, `unit.humanoid-walk.anim.glb` for shared retargetable animations, `prop.oak-tree-bark.tex.webp` for extracted textures, and `prop.windmill.mesh-anim.glb` under `bundles/`). Unsplit multi-part sources and reference images live in `assets/scratch/`.
 
 ## Prerequisites
 
 - **Blender** on `PATH` (e.g. `~/bin/blender`)
+- **MPFB2** Blender extension (required only by `generate-base-humans.py`)
 - Node.js (runs `convert-asset.mjs`, zero extra npm deps)
+
+## Scripts
+
+- `convert-asset.mjs` (wraps `blender-asset.py`) — inspect assets, normalize/split meshes and rig-only animations into `www/`, extract `.webp` textures, and generate bone-colored UV templates.
+- `generate-base-humans.py` — generate unrigged T-pose humanoid base `.obj`s via MPFB2 into `assets/scratch/` for Mixamo auto-rigging.
+- `outfit_lib.py` — shared headless-Blender helpers for skinned outfit generators (neutral grayscale swatches, BVH queries, body-shell extraction, weight transfer, hardware builders, glTF export, verification renders).
+- `generate-scout-corset.py` — generate the `scout-corset` skinned overlay for `unit.human-female` (`blender --background --python assets/bin/generate-scout-corset.py [-- --render-dir /tmp/out]`).
 
 ## Exporting from Mixamo
 
