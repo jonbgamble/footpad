@@ -1,8 +1,10 @@
+import { defaultAppearance } from 'client/appearance.jig';
 import { mountClient } from 'client/mountClient';
+import { ENV_OWNER_ID } from 'lib/gameJunk';
 import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
 import { fetchServerMapList } from '../maps/fileIo';
 import type { EditorMode } from '../mode';
-import { mountWardrobe } from './wardrobe.jig';
+import { loadAppearances } from '../units/appearances';
 import { mountWorldDebug } from './worldDebug.jig';
 
 const MAX_LOG_LINES = 30;
@@ -103,10 +105,11 @@ export function createSandboxMode(): EditorMode {
       missionSec.append(missionTitle, mapField, actionGrid);
       ctx.rightPanel.append(missionSec);
 
-      // 3. Slots for throwaway wardrobe & world debug widgets
-      const wardrobeHost = document.createElement('div');
+      const appearance = document.createElement('select');
+      appearance.setAttribute('aria-label', 'Appearance');
+      appearance.disabled = true;
       const worldDebugHost = document.createElement('div');
-      ctx.rightPanel.append(wardrobeHost, worldDebugHost);
+      ctx.rightPanel.append(appearance, worldDebugHost);
 
       let unmountWorldDebug: (() => void) | undefined;
       const client = mountClient(ctx.stage, {
@@ -127,12 +130,33 @@ export function createSandboxMode(): EditorMode {
         },
       });
 
-      const unmountWardrobe = mountWardrobe(
-        wardrobeHost,
-        client.player,
-        client.planner,
-        client.playback,
-      );
+      const selections = new Map<string, string>();
+      const selectedUnit = () => {
+        const units = client.player.snapshot.mission?.units ?? [];
+        return units.find(unit => unit.id === client.planner.selectedUnitId)
+          ?? units.find(unit => unit.ownerId !== ENV_OWNER_ID);
+      };
+      const syncAppearance = () => {
+        const unit = selectedUnit();
+        appearance.disabled = !unit || !appearance.length;
+        if (unit) {
+          appearance.value = selections.get(unit.id) ?? unit.appearance?.archetype
+            ?? defaultAppearance(client.player.snapshot.mission!.units.indexOf(unit)).archetype;
+        }
+      };
+      const stopPlayer = client.player.subscribe(syncAppearance);
+      const stopPlanner = client.planner.subscribe(syncAppearance);
+      loadAppearances().then(({ defaults, custom }) => {
+        const named = { ...custom, ...defaults };
+        for (const name of Object.keys(named).sort()) appearance.add(new Option(name, name));
+        appearance.onchange = () => {
+          const unit = selectedUnit();
+          if (!unit) return;
+          selections.set(unit.id, appearance.value);
+          client.playback.setUnitAppearance(unit.id, named[appearance.value]!);
+        };
+        syncAppearance();
+      }).catch(err => console.error('Failed to load appearances:', err));
 
       mapSelect.addEventListener('change', () => {
         if (mapSelect.value) client.startMission(mapSelect.value);
@@ -181,7 +205,8 @@ export function createSandboxMode(): EditorMode {
           unsubPlayer();
           unsubHud();
           unmountWorldDebug?.();
-          unmountWardrobe();
+          stopPlayer();
+          stopPlanner();
           client.dispose();
           restoreBtn.remove();
           document.body.classList.remove('sandbox-full');

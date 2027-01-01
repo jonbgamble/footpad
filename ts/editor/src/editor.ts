@@ -3,6 +3,7 @@ import { initManifest } from 'lib/asset';
 import { createMapEditorMode } from './maps/mapMode';
 import type { EditorMode, EditorModeInstance, EditorShellContext } from './mode';
 import { createSandboxMode } from './sandbox/sandboxMode';
+import { createUnitMode } from './units/unitMode';
 
 const topbarEl = document.getElementById('topbar')!;
 const modeTabsEl = document.getElementById('mode-tabs')!;
@@ -13,17 +14,14 @@ const stageEl = document.getElementById('stage')!;
 const rightPanelEl = document.getElementById('sidebar-right')!;
 const bottomPanelEl = document.getElementById('panel-bottom')!;
 
-const modes: readonly EditorMode[] = [createSandboxMode(), createMapEditorMode()];
+const modes: readonly EditorMode[] = [createSandboxMode(), createMapEditorMode(), createUnitMode()];
 let activeMode: EditorMode | undefined;
 let activeInstance: EditorModeInstance | undefined;
 let switchSeq = 0;
 
 function modeForLocation(): EditorMode {
-  const path = location.pathname;
-  if (path === '/editor' || path === '/editor.html') {
-    return modes.find(m => m.id === 'map')!;
-  }
-  return modes[0]!;
+  const path = location.pathname === '/editor.html' ? '/editor' : location.pathname;
+  return modes.find(mode => mode.route === path) ?? modes[0]!;
 }
 
 const shellCtx: EditorShellContext = {

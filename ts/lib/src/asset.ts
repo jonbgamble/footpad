@@ -61,13 +61,34 @@ export async function fetchAssetJson(url: string): Promise<unknown> {
   return res.json();
 }
 
+export async function refreshManifest(): Promise<Map<string, string>> {
+  await initManifest();
+  const next = await fetchAssetJson('/assets/manifest.json') as FootpadManifest;
+  if (!next?.hashed || typeof next.hashed !== 'object' || Array.isArray(next.hashed)) {
+    throw new Error('Invalid asset manifest');
+  }
+  const previousUrls = new Map<string, string>();
+  const paths = new Set([...Object.keys(cachedManifest?.hashed ?? {}), ...Object.keys(next.hashed)]);
+  for (const path of paths) {
+    const previous = assetUrl(path);
+    if (previous !== resolveAsset(path, next)) previousUrls.set(path, previous);
+  }
+  cachedManifest = next;
+  manifestPromise = Promise.resolve(next);
+  return previousUrls;
+}
+
 export function isDebugBuild(): boolean {
   return Boolean(cachedManifest?.info?.debug);
 }
 
 export function assetUrl(path: string): string {
+  return resolveAsset(path, cachedManifest);
+}
+
+function resolveAsset(path: string, manifest?: FootpadManifest): string {
   const clean = path.replace(/^\.?\/?(?:assets\/)?/, '');
-  const entry = cachedManifest?.hashed?.[clean];
+  const entry = manifest?.hashed?.[clean];
   const hash = typeof entry === 'string' ? entry : entry?.hash;
   return `/assets/${hash ? asHashed(clean, hash) : clean}`;
 }

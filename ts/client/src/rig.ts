@@ -26,6 +26,7 @@ export interface RigInstance {
   getPlaybackState(): { clipName: string; frame: number } | undefined;
   play(clipName: string, loop?: boolean, startFrame?: number): boolean;
   pose(clipName: string, frame?: number): void;
+  rest(): void;
   dispose(): void;
 }
 
@@ -134,8 +135,36 @@ export class RigLibrary {
     });
 
     const meshes = root.getChildMeshes(false);
+    const restPose = [
+      ...nodesByName.values(),
+      ...overlayInstances.flatMap(({ ovNodes }) => [...ovNodes.values()]),
+    ]
+      .filter(node => node.rotationQuaternion)
+      .map(node => ({ node, position: node.position.clone(), rotation: node.rotationQuaternion!.clone() }));
     let active: AnimationGroup | undefined;
     let activeClipName: string | undefined;
+    const faceTargets = meshes.flatMap(mesh => {
+      const manager = mesh.morphTargetManager;
+      if (!manager) return [];
+      return Array.from({ length: manager.numTargets }, (_, index) => manager.getTarget(index))
+        .filter(target => ['blink', 'lookLeft', 'lookRight', 'lookUp', 'lookDown'].includes(target.name));
+    });
+    let elapsed = Math.random() * 3000;
+    const expression = faceTargets.length
+      ? this.scene.onBeforeRenderObservable.add(() => {
+        const playing = active?.isPlaying;
+        if (playing) elapsed += this.scene.getEngine().getDeltaTime();
+        const blink = playing ? Math.max(0, 1 - Math.abs(elapsed % 3910 - 3800) / 95) : 0;
+        const glance = playing ? Math.min(1, Math.max(0, (630 - Math.abs(elapsed % 5270 - 2170)) / 130)) : 0;
+        const left = elapsed % 10540 < 5270;
+        for (const target of faceTargets) {
+          if (target.name === 'blink') target.influence = blink;
+          else if (target.name === 'lookDown') target.influence = glance * .18;
+          else target.influence = target.name === (left ? 'lookLeft' : 'lookRight') ? glance * .43 : 0;
+        }
+      })
+      : undefined;
+    const scene = this.scene;
 
     return {
       root,
@@ -178,7 +207,17 @@ export class RigLibrary {
         active = clip;
         activeClipName = clipName;
       },
+      rest() {
+        active?.stop();
+        active = undefined;
+        activeClipName = undefined;
+        for (const { node, position, rotation } of restPose) {
+          node.position.copyFrom(position);
+          node.rotationQuaternion!.copyFrom(rotation);
+        }
+      },
       dispose() {
+        if (expression) scene.onBeforeRenderObservable.remove(expression);
         for (const clip of clips.values()) clip.dispose();
         clips.clear();
         for (const { ov } of overlayInstances) ov.dispose();
@@ -208,11 +247,15 @@ export class RigLibrary {
     };
   }
 
-  dispose(): void {
-    for (const pending of this.containers.values()) {
-      pending.then(c => c.dispose()).catch(() => {});
+  release(urls: Iterable<string>): void {
+    for (const url of urls) {
+      this.containers.get(url)?.then(container => container.dispose()).catch(() => {});
+      this.containers.delete(url);
     }
-    this.containers.clear();
+  }
+
+  dispose(): void {
+    this.release(this.containers.keys());
   }
 }
 
@@ -247,9 +290,10 @@ function retargetClipInto(
     if (animation.targetProperty === 'rotationQuaternion' || animation.targetProperty === 'rotation') {
       const mapped = nodesByName.get(targetName);
       if (mapped) {
-        const track = animation.targetProperty === 'rotationQuaternion' && /:(Left|Right)(Foot|ToeBase)$/.test(targetName)
-          ? retargetFoot(animation, target, mapped)
-          : animation;
+        const track =
+          animation.targetProperty === 'rotationQuaternion' && /:(Left|Right)(Foot|ToeBase)$/.test(targetName)
+            ? retargetFoot(animation, target, mapped)
+            : animation;
         track.enableBlending = true;
         track.blendingSpeed = BLEND_SPEED;
         group.addTargetedAnimation(track, mapped);
@@ -278,7 +322,9 @@ function restRotation(node: TransformNode): Quaternion {
 function retargetFoot(animation: Animation, source: TransformNode, target: TransformNode): Animation {
   const after = restRotation(source).conjugate().multiply(restRotation(target));
   const before = source.name.endsWith('ToeBase')
-    ? restRotation(target.parent as TransformNode).conjugate().multiply(restRotation(source.parent as TransformNode))
+    ? restRotation(target.parent as TransformNode).conjugate().multiply(
+      restRotation(source.parent as TransformNode),
+    )
     : undefined;
   const track = animation.clone();
   track.setKeys(animation.getKeys().map(key => ({

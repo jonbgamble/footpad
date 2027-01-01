@@ -2,6 +2,8 @@
   "human-female": {
     "label": "Human Female",
     "mesh": "mesh/unit.human-female/unit.human-female.mesh.glb",
+    "tints": { "body": "#c79678", "iris": "#335c4d", "brows": "#38261c" },
+    "textures": { "body": "tex/unit.human-female-face.tex.webp", "iris": "tex/unit.iris.tex.webp" },
     "defaultIdle": "idle",
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",
@@ -15,6 +17,8 @@
   "human-female-athletic": {
     "label": "Human Female Athletic",
     "mesh": "mesh/unit.human-female-athletic/unit.human-female-athletic.mesh.glb",
+    "tints": { "body": "#c79678", "iris": "#335c4d", "brows": "#38261c" },
+    "textures": { "body": "tex/unit.human-female-face.tex.webp", "iris": "tex/unit.iris.tex.webp" },
     "defaultIdle": "nervousIdle",
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",
@@ -28,6 +32,8 @@
   "human-male": {
     "label": "Human Male",
     "mesh": "mesh/unit.human-male/unit.human-male.mesh.glb",
+    "tints": { "body": "#ba8a6b", "iris": "#2e476b", "brows": "#291f17" },
+    "textures": { "body": "tex/unit.human-male-face.tex.webp", "iris": "tex/unit.iris.tex.webp" },
     "defaultIdle": "idle",
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",

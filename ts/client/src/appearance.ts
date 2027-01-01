@@ -17,26 +17,24 @@ export const DEFAULT_OUTFITS_CATALOG_PATH = 'catalogs/outfits.json';
 export type TintMap = Record<string, string>;
 export type BaseTintsMap = Record<string, TintMap>;
 
-const catalogCache = new Map<string, Promise<AppearanceCatalog>>();
+let catalogCache: { key: string; pending: Promise<AppearanceCatalog> } | undefined;
 
 export function loadAppearanceCatalog(
   unitsPath: string = DEFAULT_UNITS_CATALOG_PATH,
   outfitsPath: string = DEFAULT_OUTFITS_CATALOG_PATH,
 ): Promise<AppearanceCatalog> {
-  const key = `${unitsPath}|${outfitsPath}`;
-  let pending = catalogCache.get(key);
-  if (!pending) {
-    pending = Promise.all([
-      fetchAssetJson(assetUrl(unitsPath)) as Promise<Record<string, ArchetypeSpec>>,
-      fetchAssetJson(assetUrl(outfitsPath)) as Promise<Record<string, OutfitSpec>>,
-    ])
-      .then(([archetypes, outfits]) => ({ archetypes, outfits, gear: {} }))
-      .catch(err => {
-        catalogCache.delete(key);
-        throw err;
-      });
-    catalogCache.set(key, pending);
-  }
+  const hairUrl = assetUrl('catalogs/hair.json');
+  const key = `${assetUrl(unitsPath)}|${assetUrl(outfitsPath)}|${hairUrl}`;
+  if (catalogCache?.key === key) return catalogCache.pending;
+  const pending = Promise.all([
+    fetchAssetJson(assetUrl(unitsPath)) as Promise<Record<string, ArchetypeSpec>>,
+    fetchAssetJson(assetUrl(outfitsPath)) as Promise<Record<string, OutfitSpec>>,
+    fetchAssetJson(hairUrl) as Promise<AppearanceCatalog['hair']>,
+  ]).then(([archetypes, outfits, hair]) => ({ archetypes, outfits, hair, gear: {} }));
+  catalogCache = { key, pending };
+  pending.catch(() => {
+    if (catalogCache?.pending === pending) catalogCache = undefined;
+  });
   return pending;
 }
 
@@ -50,6 +48,8 @@ export interface BoneSocket {
 export interface ArchetypeSpec {
   label: string;
   mesh?: string;
+  tints?: TintMap;
+  textures?: Record<string, string>;
   defaultIdle: string;
   clips: Record<string, string>;
   sockets?: Partial<Record<GearSlot, BoneSocket>>;
@@ -79,6 +79,10 @@ export interface BoneMeshGearSpec {
 export type GearSpec = BoneMeshGearSpec;
 
 export interface AppearanceCatalog {
+  hair: Record<
+    string,
+    { label: string; byArchetype: Record<string, string>; texture?: string; roots?: boolean }
+  >;
   archetypes: Record<string, ArchetypeSpec>;
   outfits: Record<string, OutfitSpec>;
   gear: Record<string, GearSpec>;
@@ -92,8 +96,8 @@ export function resolveEffectiveTints(
   const preset = appearance.baseTint ?? 'default';
   const specBase = outfit.baseTints?.[preset] ?? outfit.baseTints?.default;
   const assetBase = outfitAsset.baseTints?.[preset] ?? outfitAsset.baseTints?.default;
-  return specBase || assetBase || appearance.tints
-    ? { ...specBase, ...assetBase, ...appearance.tints }
+  return specBase || assetBase || appearance.tints || appearance.hair
+    ? { ...specBase, ...assetBase, ...(appearance.hair && { hair: '#674533' }), ...appearance.tints }
     : undefined;
 }
 
@@ -117,159 +121,188 @@ export function createAppearanceActorFactory(
     let placeholder: UnitActor | undefined = createCapsuleActor(unit, index, scene);
     placeholder.root.parent = root;
 
-    let rig: RigInstance | undefined;
-    let rigKey: string | undefined;
-    let idleClip = 'idle';
+    const model = createAppearanceModel(scene, library, unit.id);
     let moving = false;
-    let loadGen = 0;
-    const attachments: { slot: GearSlot; inst: StaticMeshInstance }[] = [];
-    const ownedMaterials: Material[] = [];
-    const ownedTextures: Texture[] = [];
-    const baseColors = new Map<Material, Color3>();
-
-    const clearCurrent = () => {
-      for (const a of attachments) a.inst.dispose();
-      attachments.length = 0;
-      for (const m of ownedMaterials) m.dispose(false, false);
-      ownedMaterials.length = 0;
-      for (const t of ownedTextures) t.dispose();
-      ownedTextures.length = 0;
-      baseColors.clear();
-      rig?.dispose();
-      rig = undefined;
-      rigKey = undefined;
+    let idle = 'idle';
+    const play = (rig: RigInstance, frame?: number) => {
+      if (!rig.play(moving ? 'walk' : idle, true, frame)) rig.pose('walk');
     };
-
-    const applyMotion = (r: RigInstance, prevState?: { clipName: string; frame: number }) => {
-      const targetClip = moving ? 'walk' : idleClip;
-      const startFrame = prevState?.clipName === targetClip ? prevState.frame : undefined;
-      if (!r.play(targetClip, true, startFrame)) {
-        r.pose('walk');
+    const applyAppearance = async (appearance: UnitAppearance) => {
+      try {
+        const catalog = await catalogPromise;
+        if (root.isDisposed()) return;
+        const previous = model.rig;
+        const next = await model.apply(catalog, appearance);
+        if (!next || next === previous || next !== model.rig) return;
+        placeholder?.dispose();
+        placeholder = undefined;
+        next.root.parent = root;
+        idle = catalog.archetypes[appearance.archetype]!.defaultIdle;
+        play(next,
+          model.previousPlayback?.clipName === (moving ? 'walk' : idle)
+            ? model.previousPlayback.frame
+            : undefined);
+      } catch (err) {
+        console.error(`Failed to load appearance for ${unit.id}:`, err);
       }
     };
-
-    const applyAppearance = (appearance: UnitAppearance) => {
-      const gen = ++loadGen;
-      catalogPromise
-        .then(catalog => {
-          if (gen !== loadGen || root.isDisposed()) return;
-          const arch = catalog.archetypes[appearance.archetype];
-          const outfit = catalog.outfits[appearance.outfit];
-          const outfitAsset = outfit?.byArchetype[appearance.archetype];
-          const baseMesh = outfitAsset?.mesh ?? arch?.mesh;
-          if (!arch || !outfitAsset || !baseMesh) {
-            console.warn(`Unknown appearance (${appearance.archetype}/${appearance.outfit}) for ${unit.id}`);
-            return;
-          }
-
-          const effectiveTints = resolveEffectiveTints(outfit, outfitAsset, appearance);
-          const equipEntries = Object.entries(appearance.equip ?? {})
-            .map(([slot, itemId]) => {
-              const item = itemId ? catalog.gear[itemId] : undefined;
-              return item && item.slot === slot ? ([slot as GearSlot, item] as const) : undefined;
-            })
-            .filter((e): e is readonly [GearSlot, GearSpec] => e !== undefined);
-
-          const nextKey = [
-            appearance.archetype,
-            appearance.outfit,
-            ...equipEntries.map(([slot, item]) => `${slot}=${item.mesh}`).sort(),
-          ].join('|');
-
-          // Fast path: tint-only update on the active rig — avoids teardown and T-pose flash.
-          if (rig && nextKey === rigKey) {
-            applyMaterialTints(rig.meshes, effectiveTints, ownedMaterials, baseColors);
-            for (const { slot, inst } of attachments) {
-              applyTintToAll(inst.meshes, effectiveTints?.[slot], ownedMaterials, baseColors);
-            }
-            return;
-          }
-
-          const meshUrl = assetUrl(baseMesh);
-          const overlayUrls = (outfitAsset.overlays ?? []).map(p => assetUrl(p));
-          const clipUrls = Object.fromEntries(
-            Object.entries(arch.clips).map(([k, p]) => [k, assetUrl(p)]),
-          );
-
-          return Promise.all([
-            library!.instantiate(`${unit.id}-${gen}`, meshUrl, clipUrls, overlayUrls),
-            ...equipEntries.map(([slot, item]) =>
-              library!.instantiateStatic(`${unit.id}-${gen}-${slot}`, assetUrl(item.mesh))
-            ),
-          ]).then(([nextRig, ...nextProps]) => {
-            if (gen !== loadGen || root.isDisposed()) {
-              nextRig.dispose();
-              for (const p of nextProps) p.dispose();
-              return;
-            }
-
-            const prevState = rig?.getPlaybackState();
-            placeholder?.dispose();
-            placeholder = undefined;
-            clearCurrent();
-
-            nextRig.root.parent = root;
-            rig = nextRig;
-            rigKey = nextKey;
-            idleClip = arch.defaultIdle;
-
-            applyMaterialOverrides(
-              nextRig.meshes,
-              outfitAsset.textures,
-              effectiveTints,
-              scene,
-              ownedMaterials,
-              ownedTextures,
-              baseColors,
-            );
-
-            equipEntries.forEach(([slot, item], i) => {
-              const prop = nextProps[i]!;
-              const baseSocket = arch.sockets?.[slot];
-              const override = item.byArchetype?.[appearance.archetype];
-              const boneName = override?.bone ?? baseSocket?.bone;
-              const boneNode = boneName ? nextRig.getNode(boneName) : undefined;
-              prop.root.parent = boneNode ?? nextRig.root;
-
-              const offset = override?.offset ?? baseSocket?.offset;
-              if (offset) prop.root.position.set(offset[0], offset[1], offset[2]);
-              const rot = override?.rotation ?? baseSocket?.rotation;
-              if (rot) prop.root.rotation.set(rot[0], rot[1], rot[2]);
-              const scale = override?.scale ?? baseSocket?.scale;
-              if (scale !== undefined) prop.root.scaling.setAll(scale);
-
-              const slotTint = effectiveTints?.[slot];
-              if (slotTint) {
-                applyTintToAll(prop.meshes, slotTint, ownedMaterials, baseColors);
-              }
-              attachments.push({ slot, inst: prop });
-            });
-
-            applyMotion(nextRig, prevState);
-          });
-        })
-        .catch(err => {
-          console.error(`Failed to load appearance for ${unit.id}:`, err);
-        });
-    };
-
     applyAppearance(unit.appearance ?? resolveDefault(unit, index));
-
     return {
       root,
       setMoving(next) {
         moving = next;
-        if (rig) applyMotion(rig);
+        if (model.rig) play(model.rig);
       },
       setAppearance: applyAppearance,
       dispose() {
-        loadGen++;
         placeholder?.dispose();
-        placeholder = undefined;
-        clearCurrent();
+        model.dispose();
         root.dispose();
       },
     };
+  };
+}
+
+export function createAppearanceModel(scene: Scene, library: RigLibrary, id: string) {
+  let rig: RigInstance | undefined;
+  let rigKey: string | undefined;
+  let previousPlayback: ReturnType<RigInstance['getPlaybackState']>;
+  let loadGen = 0;
+  const attachments: { slot: GearSlot; inst: StaticMeshInstance }[] = [];
+  const ownedMaterials: Material[] = [];
+  const ownedTextures: Texture[] = [];
+  const baseColors = new Map<Material, Color3>();
+
+  const clearCurrent = () => {
+    for (const a of attachments) a.inst.dispose();
+    attachments.length = 0;
+    for (const m of ownedMaterials) m.dispose(false, false);
+    ownedMaterials.length = 0;
+    for (const t of ownedTextures) t.dispose();
+    ownedTextures.length = 0;
+    baseColors.clear();
+    rig?.dispose();
+    rig = undefined;
+    rigKey = undefined;
+  };
+
+  const apply = async (catalog: AppearanceCatalog, appearance: UnitAppearance) => {
+    const gen = ++loadGen;
+    const arch = catalog.archetypes[appearance.archetype];
+    const outfit = catalog.outfits[appearance.outfit];
+    const outfitAsset = outfit?.byArchetype[appearance.archetype];
+    const baseMesh = outfitAsset?.mesh ?? arch?.mesh;
+    if (!arch || !outfitAsset || !baseMesh) {
+      throw new Error(`Unknown appearance (${appearance.archetype}/${appearance.outfit})`);
+    }
+
+    const effectiveTints = { ...arch.tints, ...resolveEffectiveTints(outfit, outfitAsset, appearance) };
+    const equipEntries = Object.entries(appearance.equip ?? {})
+      .map(([slot, itemId]) => {
+        const item = itemId ? catalog.gear[itemId] : undefined;
+        return item && item.slot === slot ? ([slot as GearSlot, item] as const) : undefined;
+      })
+      .filter((e): e is readonly [GearSlot, GearSpec] => e !== undefined);
+
+    const meshUrl = assetUrl(baseMesh);
+    const overlayUrls = (outfitAsset.overlays ?? []).map(p => assetUrl(p));
+    const hair = appearance.hair ? catalog.hair[appearance.hair] : undefined;
+    if (hair?.roots && effectiveTints?.hair) effectiveTints.hairRoots = effectiveTints.hair;
+    const hairMesh = hair?.byArchetype[appearance.archetype];
+    if (hairMesh) overlayUrls.push(assetUrl(hairMesh));
+    const textures = {
+      ...arch.textures,
+      ...outfitAsset.textures,
+      ...(hairMesh && hair?.texture && { hair: hair.texture }),
+    };
+    const clipUrls = Object.fromEntries(
+      Object.entries(arch.clips).map(([k, p]) => [k, assetUrl(p)]),
+    );
+    const nextKey = JSON.stringify([
+      appearance.archetype,
+      appearance.outfit,
+      meshUrl,
+      overlayUrls,
+      clipUrls,
+      arch.sockets,
+      Object.entries(textures).map(([slot, path]) => [slot, assetUrl(path)]),
+      equipEntries.map(([slot, item]) => [slot, assetUrl(item.mesh), item.byArchetype]),
+    ]);
+
+    // Fast path: tint-only update on the active rig — avoids teardown and T-pose flash.
+    if (rig && nextKey === rigKey) {
+      applyMaterialTints(rig.meshes, effectiveTints, ownedMaterials, baseColors);
+      for (const { slot, inst } of attachments) {
+        applyTintToAll(inst.meshes, effectiveTints?.[slot], ownedMaterials, baseColors);
+      }
+      return rig;
+    }
+
+    const [nextRig, ...nextProps] = await Promise.all([
+      library.instantiate(`${id}-${gen}`, meshUrl, clipUrls, overlayUrls),
+      ...equipEntries.map(([slot, item]) =>
+        library.instantiateStatic(`${id}-${gen}-${slot}`, assetUrl(item.mesh))
+      ),
+    ]);
+    if (gen !== loadGen || scene.isDisposed) {
+      nextRig.dispose();
+      for (const p of nextProps) p.dispose();
+      return;
+    }
+
+    previousPlayback = rig?.getPlaybackState();
+    clearCurrent();
+
+    rig = nextRig;
+    rigKey = nextKey;
+
+    applyMaterialOverrides(
+      nextRig.meshes,
+      textures,
+      effectiveTints,
+      scene,
+      ownedMaterials,
+      ownedTextures,
+      baseColors,
+    );
+
+    equipEntries.forEach(([slot, item], i) => {
+      const prop = nextProps[i]!;
+      const baseSocket = arch.sockets?.[slot];
+      const override = item.byArchetype?.[appearance.archetype];
+      const boneName = override?.bone ?? baseSocket?.bone;
+      const boneNode = boneName ? nextRig.getNode(boneName) : undefined;
+      prop.root.parent = boneNode ?? nextRig.root;
+
+      const offset = override?.offset ?? baseSocket?.offset;
+      if (offset) prop.root.position.set(offset[0], offset[1], offset[2]);
+      const rot = override?.rotation ?? baseSocket?.rotation;
+      if (rot) prop.root.rotation.set(rot[0], rot[1], rot[2]);
+      const scale = override?.scale ?? baseSocket?.scale;
+      if (scale !== undefined) prop.root.scaling.setAll(scale);
+
+      const slotTint = effectiveTints?.[slot];
+      if (slotTint) {
+        applyTintToAll(prop.meshes, slotTint, ownedMaterials, baseColors);
+      }
+      attachments.push({ slot, inst: prop });
+    });
+
+    return rig;
+  };
+
+  return {
+    apply,
+    get rig() {
+      return rig;
+    },
+    get previousPlayback() {
+      return previousPlayback;
+    },
+    dispose() {
+      loadGen++;
+      clearCurrent();
+    },
   };
 }
 
@@ -296,9 +329,16 @@ function applyMaterialOverrides(
     if (!next) {
       next = ensureCloned(mat, ownedMaterials, baseColors);
       cloned.set(mat, next);
+      if (mat.name === 'hair') next.backFaceCulling = false;
 
       if (texPath) {
         const tex = new Texture(assetUrl(texPath), scene, false, false);
+        if (mat.name === 'hair' && next instanceof PBRMaterial) {
+          tex.hasAlpha = true;
+          next.useAlphaFromAlbedoTexture = true;
+          next.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+          next.alphaCutOff = 0.38;
+        }
         ownedTextures.push(tex);
         if (next instanceof PBRMaterial) next.albedoTexture = tex;
         else if (next instanceof StandardMaterial) next.diffuseTexture = tex;

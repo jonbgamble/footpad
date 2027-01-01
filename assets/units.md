@@ -39,8 +39,6 @@ _(Placeholder — creature authoring workflow not yet defined.)_
 
 ## 4. Head, Hair, Brows, Lashes & Face Details
 
-_(Placeholder — head/hair authoring workflow not yet finalized.)_
+After regenerating a rigged body, run `blender -b --python-exit-code 1 -P assets/bin/generate-faces.py`. This final export replaces the temporary eye and brow geometry, adds blink and gaze targets and paints the lips and surrounding skin on the continuous body UVs. The landmarks are specific to the current heads. Check them in the Unit Editor's portrait view after changing proportions.
 
-- **Base body stays whole:** Keep body and head as one continuous mesh to avoid neck-seam shading/animation cracks.
-- **Hair, brows, lashes:** Author as separate meshes attached to `mixamorig:Head` under `mesh/shared/` (or inside the body folder if facial geometry differs per archetype).
-- **Lips & makeup:** Paint/composite onto MPFB2's canonical `body` UV map (or use a tinted alpha decal) rather than floating mesh strips.
+For hair, extract the `hair/` directories from the CC0 [Hair 01](https://static.makehumancommunity.org/assets/assetpacks/hair01.html) and [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) packs into one directory. Run `blender -b --python-exit-code 1 -P assets/bin/generate-hair.py -- /path/to/extracted/hair` with MPFB and ImageMagick available. This rebuilds the hair catalog from all proxies in that directory. The female variants share a fit. Hair uses head-only weights, so long styles can intersect shoulders during motion. Check scalp coverage and alpha cutouts from several angles.

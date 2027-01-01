@@ -1,0 +1,170 @@
+import { refreshManifest } from 'lib/asset';
+import type { UnitAppearance } from 'lib/gameJunk';
+import type { EditorMode } from '../mode';
+import { appearancesPath, loadAppearances, saveAppearances } from './appearances';
+import { renderModelFields } from './modelFields';
+import { createUnitPreview } from './unitPreview';
+import { openUnitWorkspace } from './unitWorkspace';
+
+export function createUnitMode(): EditorMode {
+  return {
+    id: 'units',
+    label: 'Unit Editor',
+    route: '/units',
+    mount(ctx) {
+      const { stage, topbar, leftPanel, rightPanel, bottomPanel, fileActions, docStatus } = ctx;
+      topbar.hidden = rightPanel.hidden = false;
+      leftPanel.hidden = bottomPanel.hidden = true;
+      docStatus.className = '';
+      docStatus.textContent = 'Loading...';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'editor-viewport';
+      stage.replaceChildren(canvas);
+      fileActions.replaceChildren();
+      rightPanel.innerHTML = `
+        <div class="section">
+          <div class="section-head"><span class="section-title">Appearance</span><span id="kind"></span></div>
+          <select aria-label="Appearance"></select>
+          <div class="btn-grid"><button>New</button><button>Duplicate</button><button>Rename</button><button>Delete</button></div>
+        </div>
+        <div class="section" id="animation"></div>
+        <fieldset class="section" id="model"></fieldset>
+        <output role="status"></output>`;
+      const select = rightPanel.querySelector('select')!;
+      const kind = rightPanel.querySelector<HTMLElement>('#kind')!;
+      const model = rightPanel.querySelector('fieldset')!;
+      const animation = rightPanel.querySelector<HTMLElement>('#animation')!;
+      const message = rightPanel.querySelector('output')!;
+      const [create, duplicate, rename, remove] = rightPanel.querySelectorAll('button');
+      const report = (err: unknown) => {
+        message.value = err instanceof Error ? err.message : String(err);
+      };
+      let dispose: (() => void) | undefined;
+      async function start() {
+        const data = await loadAppearances();
+        const workspace = await openUnitWorkspace();
+        if (!canvas.isConnected) {
+          workspace.close();
+          return;
+        }
+        const { state, save } = workspace;
+        const preview = createUnitPreview(canvas, animation, state, save);
+        dispose = () => {
+          preview.dispose();
+          workspace.close();
+        };
+        fileActions.innerHTML =
+          '<button>Refresh assets</button><button>Save catalog</button><button>Discard</button>';
+        const [refresh, publish, discard] = fileActions.querySelectorAll('button');
+        let busy = false;
+        let reloadCustom = false;
+        const custom = () => state.draft?.custom ?? data.custom;
+        const current = () =>
+          Object.hasOwn(data.defaults, select.value)
+            ? data.defaults[select.value]!
+            : custom()[select.value]!;
+        function status() {
+          const conflict = state.draft
+            && JSON.stringify(state.draft.previous) !== JSON.stringify(data.custom);
+          docStatus.textContent = conflict ? 'Catalog conflict' : state.draft ? 'Unsaved changes' : 'Saved';
+          docStatus.classList.toggle('dirty', !!state.draft);
+          publish!.disabled = busy || !state.draft || !!conflict;
+          discard!.disabled = busy || !state.draft;
+          refresh!.disabled = busy;
+          rightPanel.inert = busy;
+          save();
+        }
+        function edit() {
+          state.draft ??= { previous: data.custom, custom: { ...data.custom } };
+          status();
+          return state.draft.custom;
+        }
+        function update(next: UnitAppearance, rebuild = true) {
+          edit()[select.value] = next;
+          if (rebuild) render();
+          else preview.show(data.catalog, next).catch(report);
+        }
+        function render(name = select.value) {
+          const { defaults, catalog } = data;
+          const names = [...Object.keys(defaults), ...Object.keys(custom()).sort()];
+          select.replaceChildren(...names.map(key => new Option(key, key)));
+          select.value = state.selected = names.includes(name) ? name : names[0]!;
+          const locked = Object.hasOwn(defaults, select.value);
+          kind.textContent = locked ? 'Read only' : 'Custom';
+          model.disabled = rename!.disabled = remove!.disabled = locked;
+          message.value = '';
+          status();
+          const app = current();
+          renderModelFields(model, catalog, app, update);
+          preview.show(catalog, app).catch(report);
+        }
+        function nameAppearance(action: 'New' | 'Duplicate' | 'Rename') {
+          const name = prompt(`${action} appearance`, action === 'Rename' ? select.value : '')?.trim();
+          if (!name) return;
+          if (Object.hasOwn(data.defaults, name) || Object.hasOwn(custom(), name) || name === '__proto__') {
+            message.value = 'Name already in use or reserved';
+            return;
+          }
+          const app = current();
+          const entries = edit();
+          if (action === 'Rename') delete entries[select.value];
+          entries[name] = action === 'New' ? { archetype: app.archetype, outfit: 'base' } : { ...app };
+          render(name);
+        }
+        create!.onclick = () => nameAppearance('New');
+        duplicate!.onclick = () => nameAppearance('Duplicate');
+        rename!.onclick = () => nameAppearance('Rename');
+        remove!.onclick = () => {
+          if (!confirm(`Delete ${select.value}?`)) return;
+          const fallback = current().archetype;
+          delete edit()[select.value];
+          render(fallback);
+        };
+        select.onchange = () => render();
+        discard!.onclick = () => {
+          if (!confirm('Discard all unsaved appearance changes?')) return;
+          delete state.draft;
+          render();
+        };
+        async function request(saving: boolean) {
+          busy = true;
+          status();
+          try {
+            if (saving && state.draft) {
+              reloadCustom = true;
+              await saveAppearances(state.draft.previous, state.draft.custom);
+              reloadCustom = false;
+              data.custom = state.draft.custom;
+              delete state.draft;
+            } else {
+              const previousUrls = await refreshManifest();
+              preview.retire(previousUrls.values());
+              reloadCustom ||= previousUrls.has(appearancesPath);
+              Object.assign(data, await loadAppearances(reloadCustom ? undefined : data.custom));
+              reloadCustom = false;
+            }
+            if (canvas.isConnected) render();
+          } catch (err) {
+            report(err);
+          } finally {
+            busy = false;
+            if (canvas.isConnected) status();
+          }
+        }
+        refresh!.onclick = () => request(false);
+        publish!.onclick = () => request(true);
+        render(state.selected);
+      }
+      start().catch(report);
+      return {
+        dispose() {
+          dispose?.();
+          rightPanel.inert = false;
+          stage.replaceChildren();
+          fileActions.replaceChildren();
+          rightPanel.replaceChildren();
+        },
+      };
+    },
+  };
+}

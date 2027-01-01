@@ -43,6 +43,7 @@ const EDITOR_ROUTE: RouteSpec = {
 const ROUTES: Record<string, RouteSpec> = {
   '/': EDITOR_ROUTE,
   '/editor': EDITOR_ROUTE,
+  '/units': EDITOR_ROUTE,
   '/editor.html': EDITOR_ROUTE,
   '/play': CLIENT_ROUTE,
   '/index.html': CLIENT_ROUTE,
@@ -143,6 +144,41 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 
 function createHandler(cfg: ServerConfig) {
+  const catalogs = join(cfg.outDir, 'catalogs');
+  let savingAppearances = false;
+
+  async function saveAppearances(req: IncomingMessage, res: ServerResponse) {
+    if (savingAppearances) return sendJson(res, 409, { error: 'Save in progress' });
+    savingAppearances = true;
+    try {
+      const { previous, appearances } = JSON.parse(await readBody(req));
+      const target = join(catalogs, 'appearances.json');
+      const current = JSON.parse(await readFile(target, 'utf8'));
+      if (JSON.stringify(previous) !== JSON.stringify(current)) {
+        return sendJson(res, 409, { error: 'Catalog changed on disk. Refresh assets before saving.' });
+      }
+      const units = JSON.parse(await readFile(join(catalogs, 'units.json'), 'utf8'));
+      const outfits = JSON.parse(await readFile(join(catalogs, 'outfits.json'), 'utf8'));
+      if (!appearances || typeof appearances !== 'object' || Array.isArray(appearances)) {
+        throw new Error('Expected an appearance catalog');
+      }
+      for (const [name, value] of Object.entries<any>(appearances)) {
+        if (
+          !name.trim() || name !== name.trim() || Object.hasOwn(units, name)
+          || !Object.hasOwn(units, value.archetype) || !outfits[value.outfit]?.byArchetype?.[value.archetype]
+        ) {
+          throw new Error(`Invalid appearance: ${name}`);
+        }
+      }
+      await writeFile(`${target}.tmp`, JSON.stringify(appearances, null, 2) + '\n');
+      await rename(`${target}.tmp`, target);
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid catalog' });
+    } finally {
+      savingAppearances = false;
+    }
+  }
   let manifestMtime = 0;
   let cachedManifest: ResolvedManifest | null = null;
   const logScript = cfg.logUrl ? jsLoggerSnippet(cfg.logUrl) : undefined;
@@ -240,6 +276,7 @@ function createHandler(cfg: ServerConfig) {
       return;
     }
 
+    if (pathname === '/dev/appearances' && req.method === 'PUT') return saveAppearances(req, res);
     if (pathname === '/dev/maps' || pathname.startsWith('/dev/maps/')) {
       if (await handleDevMaps(pathname, req, res)) return;
     }

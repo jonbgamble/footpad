@@ -10,7 +10,7 @@ export function defaultAppearance(index: number): UnitAppearance {
   const isFemale = index % 2 === 0;
   return {
     archetype: isFemale ? 'human-female' : 'human-male',
-    outfit: isFemale ? 'scout-corset' : 'base',
+    outfit: 'base',
   };
 }
 
