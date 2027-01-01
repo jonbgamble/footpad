@@ -5,8 +5,8 @@ assets (meters, Y-up, +Z forward), extracts .webp textures, and exports
 bone-region color-coded UV wireframe SVG templates.
 
 Invoked via:
-  node assets/bin/convert-asset.mjs <input> [--inspect] [--mesh <name>]
-       [--anim <name>] [--uv-template <out.svg>] [--no-textures] [--embed-textures]
+  node assets/bin/convert-asset.mjs <input> [--inspect] [--mesh [name]]
+      [--anim [name]] [--uv-template [out.svg]] [--no-textures] [--embed-textures]
 """
 
 import argparse
@@ -24,16 +24,23 @@ PUBLIC_DIR = REPO_ROOT / "www"
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    p = argparse.ArgumentParser(prog="convert-asset.mjs")
+    p = argparse.ArgumentParser(prog="convert-asset.mjs", epilog="Output names default to the input basename without its last extension.")
     p.add_argument("input", help="Source asset (.fbx, .glb, .gltf, .obj, .blend)")
     p.add_argument("--inspect", action="store_true", help="Print asset summary")
-    p.add_argument("--mesh", "--character", dest="mesh", help="Export mesh to www/mesh/<name>.glb")
-    p.add_argument("--anim", help="Export rig-only animation to www/anim/<name>.glb")
-    p.add_argument("--uv-template", dest="uv_template", help="Export bone-colored UV wireframe SVG")
+    p.add_argument("--mesh", "--character", nargs="?", const="", help="Export mesh to www/mesh/<name>.glb")
+    p.add_argument("--anim", nargs="?", const="", help="Export rig-only animation to www/anim/<name>.glb")
+    p.add_argument("--uv-template", nargs="?", const="", help="Export bone-colored UV wireframe SVG")
     p.add_argument("--no-textures", action="store_true", help="Skip extracting embedded textures to www/tex/")
     p.add_argument("--embed-textures", action="store_true", help="Keep textures embedded in exported mesh .glb")
     p.add_argument("--webp-quality", type=int, default=90, help="WebP quality 1-100 (default: 90)")
     args = p.parse_args(argv)
+    stem = Path(args.input).stem
+    if args.mesh == "":
+        args.mesh = stem
+    if args.anim == "":
+        args.anim = stem
+    if args.uv_template == "":
+        args.uv_template = f"{stem}.svg"
     if not (args.inspect or args.mesh or args.anim or args.uv_template):
         p.error("Specify at least one of --inspect, --mesh, --anim, or --uv-template")
     return args

@@ -48,14 +48,16 @@ Run from anywhere (outputs write into `www/`):
 
 ```sh
 node assets/bin/convert-asset.mjs <input> --inspect
-node assets/bin/convert-asset.mjs <input> --mesh <name> [--anim <name>]
-node assets/bin/convert-asset.mjs <input> --anim <name>
-node assets/bin/convert-asset.mjs <input> --uv-template <out.svg>
+node assets/bin/convert-asset.mjs <input> --mesh [name] [--anim [name]]
+node assets/bin/convert-asset.mjs <input> --anim [name]
+node assets/bin/convert-asset.mjs <input> --uv-template [out.svg]
 ```
 
 Flags:
 
 - `--inspect` — print mesh stats (verts/tris/meter bounds/UVs/materials), armature bones & Hips height, images, and actions.
+Omit an output name to use the input basename without its final extension. For example, `unit.something.anim.fbx --anim` writes `www/anim/unit.something.anim.glb`. A bare `--uv-template` writes `<basename>.svg` in the working directory.
+
 - `--mesh <name>` (alias `--character`) — strips animations, resets to rest pose, applies scale/rotation to 1:1 meters, extracts images to `www/tex/*.webp`, strips baked image nodes, and writes `www/mesh/<name>.glb` (pass `<kind>.<descriptor>.mesh` as `<name>`, e.g. `unit.human-female.mesh`).
 - `--anim <name>` — strips meshes/materials, normalizes armature scale (scaling bone location keyframes to meters), renames the action, and writes `www/anim/<name>.glb` (pass `<kind>.<descriptor>.anim` as `<name>`, e.g. `unit.humanoid-walk.anim`).
 - `--uv-template <out.svg>` — writes a 1024×1024 UV wireframe SVG color-coded by dominant bone region (head = yellow, torso/arms = cyan, legs/feet = magenta).

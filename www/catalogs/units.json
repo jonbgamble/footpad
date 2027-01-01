@@ -8,7 +8,24 @@
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",
       "idle": "anim/unit.humanoid-idle.anim.glb",
-      "nervousIdle": "anim/unit.humanoid-idle-nervous.anim.glb"
+      "jog": "anim/unit.humanoid-jog.anim.glb",
+      "run": "anim/unit.humanoid-run.anim.glb",
+      "acknowledged": "anim/unit.humanoid-acknowledged.anim.glb",
+      "climb-to-top": "anim/unit.humanoid-climb-to-top.anim.glb",
+      "dismissed": "anim/unit.humanoid-dismissed.anim.glb",
+      "get-up": "anim/unit.humanoid-get-up.anim.glb",
+      "greeting": "anim/unit.humanoid-greeting.anim.glb",
+      "nervous": "anim/unit.humanoid-nervous.anim.glb",
+      "look-back": "anim/unit.humanoid-look-back.anim.glb",
+      "open-door": "anim/unit.humanoid-open-door.anim.glb",
+      "seated-beckoning": "anim/unit.humanoid-seated-beckoning.anim.glb",
+      "seated-clapping": "anim/unit.humanoid-seated-clapping.anim.glb",
+      "seated-raucus": "anim/unit.humanoid-seated-raucus.anim.glb",
+      "sneak-fast": "anim/unit.humanoid-sneak-fast.anim.glb",
+      "take-cover": "anim/unit.humanoid-take-cover.anim.glb",
+      "walk-runway": "anim/unit.humanoid-walk-runway.anim.glb",
+      "yay": "anim/unit.humanoid-yay.anim.glb",
+      "suspicious": "anim/unit.humanoid-suspicious.anim.glb"
     },
     "sockets": {
       "helm": { "bone": "mixamorig:Head" }
@@ -19,11 +36,28 @@
     "mesh": "mesh/unit.human-female-athletic/unit.human-female-athletic.mesh.glb",
     "tints": { "body": "#c79678", "iris": "#335c4d", "brows": "#38261c" },
     "textures": { "body": "tex/unit.human-female-face.tex.webp", "iris": "tex/unit.iris.tex.webp" },
-    "defaultIdle": "nervousIdle",
+    "defaultIdle": "idle",
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",
       "idle": "anim/unit.humanoid-idle.anim.glb",
-      "nervousIdle": "anim/unit.humanoid-idle-nervous.anim.glb"
+      "jog": "anim/unit.humanoid-jog.anim.glb",
+      "run": "anim/unit.humanoid-run.anim.glb",
+      "acknowledged": "anim/unit.humanoid-acknowledged.anim.glb",
+      "climb-to-top": "anim/unit.humanoid-climb-to-top.anim.glb",
+      "dismissed": "anim/unit.humanoid-dismissed.anim.glb",
+      "get-up": "anim/unit.humanoid-get-up.anim.glb",
+      "greeting": "anim/unit.humanoid-greeting.anim.glb",
+      "nervous": "anim/unit.humanoid-nervous.anim.glb",
+      "look-back": "anim/unit.humanoid-look-back.anim.glb",
+      "open-door": "anim/unit.humanoid-open-door.anim.glb",
+      "seated-beckoning": "anim/unit.humanoid-seated-beckoning.anim.glb",
+      "seated-clapping": "anim/unit.humanoid-seated-clapping.anim.glb",
+      "seated-raucus": "anim/unit.humanoid-seated-raucus.anim.glb",
+      "sneak-fast": "anim/unit.humanoid-sneak-fast.anim.glb",
+      "take-cover": "anim/unit.humanoid-take-cover.anim.glb",
+      "walk-runway": "anim/unit.humanoid-walk-runway.anim.glb",
+      "yay": "anim/unit.humanoid-yay.anim.glb",
+      "suspicious": "anim/unit.humanoid-suspicious.anim.glb"
     },
     "sockets": {
       "helm": { "bone": "mixamorig:Head" }
@@ -38,7 +72,9 @@
     "clips": {
       "walk": "anim/unit.humanoid-walk.anim.glb",
       "idle": "anim/unit.humanoid-idle.anim.glb",
-      "nervousIdle": "anim/unit.humanoid-idle-nervous.anim.glb"
+      "jog": "anim/unit.humanoid-jog.anim.glb",
+      "run": "anim/unit.humanoid-run.anim.glb",
+      "sneak-fast": "anim/unit.humanoid-sneak-fast.anim.glb"
     },
     "sockets": {
       "helm": { "bone": "mixamorig:Head" }

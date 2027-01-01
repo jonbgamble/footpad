@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Asset pipeline CLI: wraps headless Blender (`blender-asset.py`)
  * to inspect assets, export normalized glTF 2.0 (.glb) meshes & rig-only
@@ -5,8 +6,8 @@
  *
  * Usage (from any directory):
  *   node assets/bin/convert-asset.mjs <input> --inspect
- *   node assets/bin/convert-asset.mjs <input> --mesh <name> [--anim <name>]
- *   node assets/bin/convert-asset.mjs <input> --uv-template <out.svg>
+ *   node assets/bin/convert-asset.mjs <input> --mesh [name] [--anim [name]]
+ *   node assets/bin/convert-asset.mjs <input> --uv-template [out.svg]
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
