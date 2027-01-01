@@ -1,7 +1,5 @@
-/**
- * THROW-AWAY JIG: live LOS ray visualizer + tactical collider wireframe toggle
- * for verifying TacticalWorld queries in the sandbox viewport.
- */
+// THROW-AWAY JIG: live LOS ray visualizer + tactical collider wireframe toggle
+// for verifying TacticalWorld queries in the sandbox viewport.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';

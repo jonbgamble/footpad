@@ -9,7 +9,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF/2.0';
 import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF/glTFFileLoader';
 import { assetUrl } from 'lib/asset';
-import { createSpringBoneSolver, type SpringBoneConfig, type SpringBoneSolver } from './springBones';
+import { createSpringBoneSolver, type SpringBoneConfig, type SpringBoneSolver } from './springBones.ts';
 
 const BLEND_SPEED = 0.15;
 

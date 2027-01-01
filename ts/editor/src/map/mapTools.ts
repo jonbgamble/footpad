@@ -2,15 +2,13 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { MapRenderer } from 'client/mapRenderer';
-import type { TerrainDef, ZoneKind } from 'lib/map';
+import type { TerrainDef } from 'lib/map';
 import type { Vec3 } from 'lib/math';
 import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
-import type { MapOverlay } from './mapOverlay';
-import type { MapStore } from './mapStore';
+import type { MapOverlay } from './mapOverlay.ts';
+import type { MapStore } from './mapStore.ts';
 
-export type ActiveMapToolId = 'select' | 'place' | 'sculpt' | 'test';
-// 'zone' and 'waypoint' are parked for the future encounter/mission editor mode.
-export type MapToolId = ActiveMapToolId | 'zone' | 'waypoint';
+export type MapToolId = 'select' | 'place' | 'sculpt' | 'test';
 export type SculptBrushOp = 'raise' | 'lower' | 'smooth' | 'flatten';
 
 export interface ToolContext {
@@ -26,10 +24,6 @@ export interface ToolContext {
   readonly sculptOp: SculptBrushOp;
   readonly brushRadius: number;
   readonly brushStrength: number;
-  // Parked encounter tool options (unused by active map editor UI).
-  readonly activeZoneKind?: ZoneKind;
-  readonly activeZoneShape?: 'box' | 'cylinder';
-  readonly activeWaypointGroup?: string;
   setStatus(text: string): void;
 }
 
@@ -156,8 +150,7 @@ export function createSculptTool(): MapTool {
 
   const applyDab = (ctx: ToolContext, pt: Vec3, shiftKey: boolean) => {
     const renderer = ctx.getRenderer();
-    const { map } = ctx.store.snapshot;
-    if (!renderer || map.terrain.kind !== 'heightfield') return;
+    if (!renderer) return;
 
     const op: SculptBrushOp = shiftKey
       ? ctx.sculptOp === 'raise'
@@ -168,7 +161,6 @@ export function createSculptTool(): MapTool {
       : ctx.sculptOp;
 
     ctx.store.mutateGesture(draft => {
-      if (draft.terrain.kind !== 'heightfield') return;
       applyBrushStroke(
         draft.terrain,
         pt.x,
@@ -188,11 +180,6 @@ export function createSculptTool(): MapTool {
   return {
     id: 'sculpt',
     label: 'Sculpt',
-    activate(ctx) {
-      if (ctx.store.snapshot.map.terrain.kind === 'flat') {
-        ctx.setStatus('Map is flat — convert to heightfield in the panel to sculpt');
-      }
-    },
     deactivate(ctx) {
       if (sculpting) {
         ctx.store.endGesture(false);
@@ -202,7 +189,6 @@ export function createSculptTool(): MapTool {
       ctx.setStatus('');
     },
     onPointerDown(ctx, x, y, shiftKey) {
-      if (ctx.store.snapshot.map.terrain.kind !== 'heightfield') return;
       const pt = pickTerrainPoint(ctx, x, y);
       if (!pt) return;
       sculpting = true;
@@ -215,10 +201,6 @@ export function createSculptTool(): MapTool {
     },
     onPointerMove(ctx, x, y, shiftKey) {
       const { terrain } = ctx.store.snapshot.map;
-      if (terrain.kind !== 'heightfield') {
-        ctx.overlay.setBrushRing();
-        return;
-      }
       const pt = pickTerrainPoint(ctx, x, y);
       ctx.overlay.setBrushRing(pt, ctx.brushRadius, terrain);
       if (!sculpting || !pt) return;
@@ -239,7 +221,7 @@ export function createSculptTool(): MapTool {
 }
 
 function applyBrushStroke(
-  terrain: Extract<TerrainDef, { kind: 'heightfield' }>,
+  terrain: TerrainDef,
   cx: number,
   cz: number,
   op: SculptBrushOp,
@@ -300,48 +282,6 @@ function applyBrushStroke(
       heights[idx] = Math.max(minY, Math.min(maxY, next));
     }
   }
-}
-
-// PARKED FOR ENCOUNTER EDITOR: zone & waypoint placement tools belong in the future
-// mission/encounter editor mode rather than terrain/prop authoring.
-export function createZoneTool(): MapTool {
-  return {
-    id: 'zone',
-    label: 'Add Zone',
-    onPointerDown(ctx, x, y) {
-      const pt = pickWalkablePoint(ctx, x, y);
-      if (!pt) return;
-      const kind = ctx.activeZoneKind ?? 'deploy';
-      if (ctx.activeZoneShape === 'cylinder') {
-        ctx.store.addZone({
-          kind,
-          shape: { kind: 'cylinder', base: pt, radius: 2.5, height: 3 },
-        });
-      } else {
-        ctx.store.addZone({
-          kind,
-          shape: {
-            kind: 'box',
-            min: { x: pt.x - 2, y: pt.y - 0.5, z: pt.z - 2 },
-            max: { x: pt.x + 2, y: pt.y + 2.5, z: pt.z + 2 },
-          },
-        });
-      }
-    },
-  };
-}
-
-// PARKED FOR ENCOUNTER EDITOR: find this a forever home alongside patrol authoring.
-export function createWaypointTool(): MapTool {
-  return {
-    id: 'waypoint',
-    label: 'Waypoint',
-    onPointerDown(ctx, x, y) {
-      const pt = pickWalkablePoint(ctx, x, y);
-      if (!pt) return;
-      ctx.store.addWaypoint(ctx.activeWaypointGroup || 'patrol-1', pt);
-    },
-  };
 }
 
 export function createTestQueryTool(): MapTool {

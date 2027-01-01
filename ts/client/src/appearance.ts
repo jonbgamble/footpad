@@ -8,9 +8,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { assetUrl, fetchAssetJson, isDebugBuild } from 'lib/asset';
 import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
-import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback';
-import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig';
-import type { SpringChainSpec, SpringColliderSpec } from './springBones';
+import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback.ts';
+import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig.ts';
+import type { SpringChainSpec, SpringColliderSpec } from './springBones.ts';
 
 export const DEFAULT_UNITS_CATALOG_PATH = 'catalogs/units.json';
 export const DEFAULT_OUTFITS_CATALOG_PATH = 'catalogs/outfits.json';
@@ -120,7 +120,7 @@ export type AppearanceResolver = (unit: UnitState, index: number) => UnitAppeara
  */
 export function createAppearanceActorFactory(
   catalogSource: AppearanceCatalog | Promise<AppearanceCatalog>,
-  resolveDefault: AppearanceResolver,
+  resolveDefault?: AppearanceResolver,
 ): UnitActorFactory {
   let library: RigLibrary | undefined;
   const catalogPromise = Promise.resolve(catalogSource);
@@ -157,7 +157,8 @@ export function createAppearanceActorFactory(
         console.error(`Failed to load appearance for ${unit.id}:`, err);
       }
     };
-    applyAppearance(unit.appearance ?? resolveDefault(unit, index));
+    const initial = unit.appearance ?? resolveDefault?.(unit, index);
+    if (initial) applyAppearance(initial);
     return {
       root,
       setMoving(next) {

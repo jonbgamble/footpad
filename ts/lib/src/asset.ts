@@ -9,6 +9,13 @@ export interface FootpadManifest {
   hashed?: Record<string, string | { hash?: string }>;
 }
 
+export interface AssetSource {
+  /** Reads JSON from a manifest/asset URL or path (fetch in browser/worker, fs.readFile in Node). */
+  readJson(url: string): Promise<unknown>;
+  /** Optional initial manifest URL or path (e.g. preload `<link>` href or disk path). */
+  manifestUrl?: string;
+}
+
 interface MinimalFetchResponse {
   ok: boolean;
   status: number;
@@ -22,18 +29,42 @@ interface HostGlobals {
   };
 }
 
+let activeSource: AssetSource | undefined;
 let cachedManifest: FootpadManifest | undefined;
 let manifestPromise: Promise<FootpadManifest | undefined> | undefined;
 
-export function initManifest(url?: string): Promise<FootpadManifest | undefined> {
-  if (manifestPromise) return manifestPromise;
-  const doc = (globalThis as unknown as HostGlobals).document;
-  const preloadHref = doc?.querySelector?.('link#footpad-manifest')?.getAttribute('href');
-  const primary = url ?? preloadHref ?? '/assets/manifest.json';
+function getSource(): AssetSource {
+  if (activeSource) return activeSource;
+  const globals = globalThis as unknown as HostGlobals;
+  return {
+    manifestUrl: globals.document?.querySelector?.('link#footpad-manifest')?.getAttribute('href')
+      ?? undefined,
+    async readJson(url: string): Promise<unknown> {
+      if (!globals.fetch) throw new Error('No AssetSource configured and fetch is unavailable');
+      const res = await globals.fetch(url);
+      if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+      return res.json();
+    },
+  };
+}
 
-  manifestPromise = fetchManifest(primary)
+/**
+ * Loads and caches the asset manifest once per runtime.
+ * Pass a custom `AssetSource` in non-browser runtimes (e.g. Node shard reading from disk).
+ */
+export function initManifest(sourceOrUrl?: AssetSource | string): Promise<FootpadManifest | undefined> {
+  if (manifestPromise) return manifestPromise;
+  if (typeof sourceOrUrl === 'object') activeSource = sourceOrUrl;
+  const source = getSource();
+  const primary = (typeof sourceOrUrl === 'string' ? sourceOrUrl : source.manifestUrl)
+    ?? '/assets/manifest.json';
+
+  manifestPromise = tryReadManifest(source, primary)
     .then(m =>
-      m ?? (primary !== '/assets/js/manifest.json' ? fetchManifest('/assets/js/manifest.json') : undefined)
+      m
+        ?? (primary !== '/assets/js/manifest.json'
+          ? tryReadManifest(source, '/assets/js/manifest.json')
+          : undefined)
     )
     .then(m => {
       cachedManifest = m;
@@ -42,23 +73,16 @@ export function initManifest(url?: string): Promise<FootpadManifest | undefined>
   return manifestPromise;
 }
 
-async function fetchManifest(url: string): Promise<FootpadManifest | undefined> {
-  const fetchFn = (globalThis as unknown as HostGlobals).fetch;
-  if (!fetchFn) return undefined;
+async function tryReadManifest(source: AssetSource, url: string): Promise<FootpadManifest | undefined> {
   try {
-    const res = await fetchFn(url);
-    return res.ok ? ((await res.json()) as FootpadManifest) : undefined;
+    return (await source.readJson(url)) as FootpadManifest;
   } catch {
     return undefined;
   }
 }
 
 export async function fetchAssetJson(url: string): Promise<unknown> {
-  const fetchFn = (globalThis as unknown as HostGlobals).fetch;
-  if (!fetchFn) throw new Error('fetch is unavailable in this runtime');
-  const res = await fetchFn(url);
-  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
-  return res.json();
+  return getSource().readJson(url);
 }
 
 export async function refreshManifest(): Promise<Map<string, string>> {

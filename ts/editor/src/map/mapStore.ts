@@ -1,16 +1,11 @@
-import type { MapDef, PropCatalog, PropInstance, TerrainDef, ZoneDef } from 'lib/map';
+import type { MapDef, PropCatalog, PropInstance, TerrainDef } from 'lib/map';
 import type { Vec3 } from 'lib/math';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
 const MAX_HISTORY = 50;
 
-// Note: 'zone' and 'waypoint' selection branches are retained for the upcoming encounter/mission editor mode.
-export type EditorSelection =
-  | { kind: 'prop'; id: string }
-  | { kind: 'zone'; id: string }
-  | { kind: 'waypoint'; group: string; index: number }
-  | undefined;
+export type EditorSelection = { kind: 'prop'; id: string } | undefined;
 
 export interface MapSnapshot {
   map: MapDef;
@@ -30,26 +25,21 @@ export function createBlankMap(
   id = 'new-map',
   width = 40,
   depth = 40,
-  terrainKind: TerrainDef['kind'] = 'flat',
   cellSize = 2,
 ): MapDef {
   const hw = width / 2;
   const hd = depth / 2;
-  const terrain: TerrainDef = terrainKind === 'heightfield'
-    ? {
-      kind: 'heightfield',
-      originX: -hw,
-      originZ: -hd,
-      cellSize,
-      cols: Math.max(2, Math.floor(width / cellSize) + 1),
-      rows: Math.max(2, Math.floor(depth / cellSize) + 1),
-      heights: new Float32Array(
-        Math.max(2, Math.floor(width / cellSize) + 1)
-          * Math.max(2, Math.floor(depth / cellSize) + 1),
-      ),
-      defaultSurface: 'grass',
-    }
-    : { kind: 'flat', width, depth, y: 0, surface: 'grass' };
+  const cols = Math.max(2, Math.floor(width / cellSize) + 1);
+  const rows = Math.max(2, Math.floor(depth / cellSize) + 1);
+  const terrain: TerrainDef = {
+    originX: -hw,
+    originZ: -hd,
+    cellSize,
+    cols,
+    rows,
+    heights: new Float32Array(cols * rows),
+    defaultSurface: 'grass',
+  };
 
   return {
     id,
@@ -210,88 +200,17 @@ export class MapStore {
     return prop;
   }
 
-  // PARKED FOR ENCOUNTER EDITOR: move zone & waypoint mutation hooks into encounter mode when ready.
-  addZone(zone: Omit<ZoneDef, 'id'> & { id?: string }): ZoneDef {
-    const id = zone.id && !this.map.zones.some(z => z.id === zone.id)
-      ? zone.id
-      : nextUniqueId(
-        zone.kind,
-        this.map.zones.map(z => z.id),
-      );
-    const created: ZoneDef = { ...zone, id };
-    this.commit(
-      d => {
-        d.zones.push(created);
-      },
-      false,
-      { kind: 'zone', id },
-    );
-    return created;
-  }
-
-  addWaypoint(group: string, pos: Vec3): void {
-    let idx = 0;
-    this.commit(d => {
-      d.waypoints ??= {};
-      const list = (d.waypoints[group] ??= []);
-      idx = list.length;
-      list.push({ ...pos });
-      this.selection = { kind: 'waypoint', group, index: idx };
-    }, false);
-  }
-
   deleteSelection(): boolean {
     const sel = this.selection;
     if (!sel) return false;
-    if (sel.kind === 'prop') {
-      this.commit(
-        d => {
-          d.props = d.props.filter(p => p.id !== sel.id);
-        },
-        true,
-        null,
-      );
-    } else if (sel.kind === 'zone') {
-      this.commit(
-        d => {
-          d.zones = d.zones.filter(z => z.id !== sel.id);
-        },
-        false,
-        null,
-      );
-    } else if (sel.kind === 'waypoint') {
-      this.commit(
-        d => {
-          const list = d.waypoints?.[sel.group];
-          if (!list) return;
-          list.splice(sel.index, 1);
-          if (list.length === 0 && d.waypoints) delete d.waypoints[sel.group];
-        },
-        false,
-        null,
-      );
-    }
+    this.commit(
+      d => {
+        d.props = d.props.filter(p => p.id !== sel.id);
+      },
+      true,
+      null,
+    );
     return true;
-  }
-
-  convertToHeightfield(cellSize = 2): void {
-    if (this.map.terrain.kind === 'heightfield') return;
-    const flat = this.map.terrain;
-    const cols = Math.max(2, Math.round(flat.width / cellSize) + 1);
-    const rows = Math.max(2, Math.round(flat.depth / cellSize) + 1);
-    const baseY = flat.y ?? 0;
-    this.commit(d => {
-      d.terrain = {
-        kind: 'heightfield',
-        originX: -((cols - 1) * cellSize) / 2,
-        originZ: -((rows - 1) * cellSize) / 2,
-        cellSize,
-        cols,
-        rows,
-        heights: new Float32Array(cols * rows).fill(baseY),
-        defaultSurface: flat.surface ?? 'grass',
-      };
-    });
   }
 
   snapPropToGround(propId: string): void {
@@ -329,9 +248,7 @@ export class MapStore {
 }
 
 function cloneMap(map: MapDef): MapDef {
-  const terrain: TerrainDef = map.terrain.kind === 'heightfield'
-    ? { ...map.terrain, heights: new Float32Array(map.terrain.heights) }
-    : { ...map.terrain };
+  const terrain: TerrainDef = { ...map.terrain, heights: new Float32Array(map.terrain.heights) };
   return {
     id: map.id,
     version: map.version,
@@ -375,8 +292,5 @@ function nextUniqueId(base: string, existing: readonly string[]): string {
 
 function reconcileSelection(sel: EditorSelection, map: MapDef): EditorSelection {
   if (!sel) return undefined;
-  if (sel.kind === 'prop') return map.props.some(p => p.id === sel.id) ? sel : undefined;
-  if (sel.kind === 'zone') return map.zones.some(z => z.id === sel.id) ? sel : undefined;
-  const pts = map.waypoints?.[sel.group];
-  return pts && sel.index < pts.length ? sel : undefined;
+  return map.props.some(p => p.id === sel.id) ? sel : undefined;
 }

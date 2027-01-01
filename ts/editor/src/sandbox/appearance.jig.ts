@@ -2,9 +2,9 @@
  * THROW-AWAY JIG: sandbox default unit appearance picker backed by
  * www/catalogs/units.json and www/catalogs/outfits.json.
  */
+import { createAppearanceActorFactory, loadAppearanceCatalog } from 'client/appearance';
+import type { UnitActorFactory } from 'client/playback';
 import type { UnitAppearance } from 'lib/gameJunk';
-import { createAppearanceActorFactory, loadAppearanceCatalog } from './appearance';
-import type { UnitActorFactory } from './playback';
 
 export function defaultAppearance(index: number): UnitAppearance {
   const isFemale = index % 2 === 0;

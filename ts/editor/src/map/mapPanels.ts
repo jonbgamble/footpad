@@ -1,9 +1,8 @@
-import type { PropInstance, ZoneDef, ZoneKind } from 'lib/map';
-import { wrapSelectStepper } from '../selectStepper';
-import type { MapSnapshot, MapStore } from './mapStore';
-import type { ActiveMapToolId, SculptBrushOp } from './mapTools';
+import type { PropInstance } from 'lib/map';
+import { wrapSelectStepper } from '../selectStepper.ts';
+import type { MapSnapshot, MapStore } from './mapStore.ts';
+import type { MapToolId, SculptBrushOp } from './mapTools.ts';
 
-const ZONE_KINDS: ZoneKind[] = ['deploy', 'extract', 'restricted', 'shadow', 'light', 'trigger'];
 const SCULPT_OPS: Array<[SculptBrushOp, string]> = [
   ['raise', 'Raise'],
   ['lower', 'Lower'],
@@ -15,8 +14,6 @@ export interface PanelOptions {
   gridSnap: number;
   checkerSize: number;
   snapToGround: boolean;
-  showZones: boolean;
-  showWaypoints: boolean;
   showColliders: boolean;
   activeArchetype: string;
   sculptOp: SculptBrushOp;
@@ -26,8 +23,8 @@ export interface PanelOptions {
 }
 
 export interface PanelCallbacks {
-  getActiveTool(): ActiveMapToolId;
-  setActiveTool(id: ActiveMapToolId): void;
+  getActiveTool(): MapToolId;
+  setActiveTool(id: MapToolId): void;
   getOptions(): PanelOptions;
   setOption<K extends keyof PanelOptions>(key: K, value: PanelOptions[K]): void;
 }
@@ -49,14 +46,14 @@ export function mountLeftPanel(
 
   // 1. Tools
   const toolSec = section('Tools');
-  const toolGrid = div('btn-grid');
-  const toolDefs: Array<[ActiveMapToolId, string]> = [
+  const toolGrid = div('btn-grid btn-group');
+  const toolDefs: Array<[MapToolId, string]> = [
     ['select', 'Select / Move'],
     ['place', 'Place Prop'],
     ['sculpt', 'Sculpt'],
     ['test', 'Test Path/LOS'],
   ];
-  const toolButtons = new Map<ActiveMapToolId, HTMLButtonElement>();
+  const toolButtons = new Map<MapToolId, HTMLButtonElement>();
   for (const [id, label] of toolDefs) {
     const btn = button(label, () => cb.setActiveTool(id));
     toolButtons.set(id, btn);
@@ -115,22 +112,9 @@ export function mountLeftPanel(
   let lastCatalogSig = '';
   const paletteButtons = new Map<string, HTMLButtonElement>();
 
-  // 3b. Contextual: Heightfield Brush
-  const sculptSec = section('Heightfield Brush');
-  const sculptFlatBox = div('section');
-  sculptFlatBox.style.borderBottom = 'none';
-  sculptFlatBox.style.paddingBottom = '0';
-  const sculptFlatHint = div('hint');
-  sculptFlatHint.textContent = 'Convert flat terrain to a heightfield before sculpting.';
-  sculptFlatBox.append(
-    sculptFlatHint,
-    button('Convert to Heightfield (2m)', () => store.convertToHeightfield(2)),
-  );
-
-  const sculptControlsBox = div('section');
-  sculptControlsBox.style.borderBottom = 'none';
-  sculptControlsBox.style.paddingBottom = '0';
-  const opGrid = div('btn-grid');
+  // 3b. Contextual: Terrain Brush
+  const sculptSec = section('Terrain Brush');
+  const opGrid = div('btn-group');
   const opButtons = new Map<SculptBrushOp, HTMLButtonElement>();
   for (const [op, label] of SCULPT_OPS) {
     const btn = button(label, () => cb.setOption('sculptOp', op));
@@ -155,13 +139,12 @@ export function mountLeftPanel(
     '',
     v => cb.setOption('brushStrength', v),
   );
-  sculptControlsBox.append(
+  sculptSec.append(
     opGrid,
     radiusControl.el,
     strengthControl.el,
     button('Snap All Props to Ground', () => store.snapAllPropsToGround()),
   );
-  sculptSec.append(sculptFlatBox, sculptControlsBox);
   root.append(sculptSec);
 
   // 4. Props list
@@ -224,16 +207,11 @@ export function mountLeftPanel(
 
       sculptSec.hidden = activeTool !== 'sculpt';
       if (activeTool === 'sculpt') {
-        const isFlat = snap.map.terrain.kind === 'flat';
-        sculptFlatBox.hidden = !isFlat;
-        sculptControlsBox.hidden = isFlat;
-        if (!isFlat) {
-          for (const [op, btn] of opButtons) {
-            btn.classList.toggle('active', op === opts.sculptOp);
-          }
-          radiusControl.sync(opts.brushRadius);
-          strengthControl.sync(opts.brushStrength);
+        for (const [op, btn] of opButtons) {
+          btn.classList.toggle('active', op === opts.sculptOp);
         }
+        radiusControl.sync(opts.brushRadius);
+        strengthControl.sync(opts.brushStrength);
       }
 
       // Props list (reconciled in place to preserve scrollTop)
@@ -300,8 +278,7 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
   mapIdField.append(labelSpan('ID'), mapIdInput);
 
   const terrainInfo = div('hint');
-  const convertBtn = button('Convert to Heightfield (2m)', () => store.convertToHeightfield(2));
-  mapSec.append(mapIdField, terrainInfo, convertBtn);
+  mapSec.append(mapIdField, terrainInfo);
   root.append(mapSec);
 
   // 2. Empty inspector state
@@ -420,19 +397,10 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
       const { map, selection } = snap;
       syncControlValue(mapIdInput, map.id);
 
-      if (map.terrain.kind === 'flat') {
-        terrainInfo.textContent = `Terrain: flat ${map.terrain.width}×${map.terrain.depth}m (y=${
-          map.terrain.y ?? 0
-        })`;
-        convertBtn.hidden = false;
-      } else {
-        const w = (map.terrain.cols - 1) * map.terrain.cellSize;
-        const d = (map.terrain.rows - 1) * map.terrain.cellSize;
-        terrainInfo.textContent =
-          `Terrain: heightfield ${w}×${d}m (${map.terrain.cols}×${map.terrain.rows} @ ${map.terrain.cellSize}m)`;
-        convertBtn.hidden = true;
-      }
-
+      const w = (map.terrain.cols - 1) * map.terrain.cellSize;
+      const d = (map.terrain.rows - 1) * map.terrain.cellSize;
+      terrainInfo.textContent =
+        `Terrain: ${w}×${d}m (${map.terrain.cols}×${map.terrain.rows} @ ${map.terrain.cellSize}m)`;
       const prop = selection?.kind === 'prop' ? map.props.find(p => p.id === selection.id) : undefined;
       if (!prop) {
         currentPropId = '';
@@ -458,28 +426,6 @@ export function mountRightPanel(root: HTMLElement, store: MapStore): PanelContro
       activeToggle.input.checked = prop.active !== false;
     },
   };
-}
-
-// PARKED FOR ENCOUNTER EDITOR: zone & waypoint inspectors belong in the future
-// mission/encounter mode once our first encounter has been designed in code.
-export function renderParkedZoneInspector(root: HTMLElement, store: MapStore, zone: ZoneDef): void {
-  const sec = section(`Zone · ${zone.kind}`);
-  const kindField = div('field');
-  kindField.append(
-    labelSpan('Kind'),
-    makeSelect(
-      ZONE_KINDS.map(k => [k, k]),
-      zone.kind,
-      v => {
-        store.commit(d => {
-          const target = d.zones.find(z => z.id === zone.id);
-          if (target) target.kind = v as ZoneKind;
-        }, false);
-      },
-    ).element,
-  );
-  sec.append(kindField, button('Delete Zone', () => store.deleteSelection(), false, 'danger'));
-  root.append(sec);
 }
 
 // --- Retained DOM helpers ---

@@ -7,13 +7,6 @@ export const TERRAIN_LAYERS = TacticalLayer.MOVE | TacticalLayer.LOS | TacticalL
   | TacticalLayer.WALKABLE;
 
 export function sampleTerrain(terrain: TerrainDef, x: number, z: number): GroundSample | undefined {
-  if (terrain.kind === 'flat') {
-    const hw = terrain.width / 2;
-    const hd = terrain.depth / 2;
-    if (x < -hw || x > hw || z < -hd || z > hd) return undefined;
-    return { y: terrain.y ?? 0, normal: { x: 0, y: 1, z: 0 }, surface: terrain.surface ?? 'grass' };
-  }
-
   const fx = (x - terrain.originX) / terrain.cellSize;
   const fz = (z - terrain.originZ) / terrain.cellSize;
   if (fx < 0 || fz < 0 || fx > terrain.cols - 1 || fz > terrain.rows - 1) return undefined;
@@ -57,23 +50,6 @@ export function raycastTerrain(
   dir: Vec3,
   maxDist: number,
 ): RaycastHit | undefined {
-  if (terrain.kind === 'flat') {
-    const ty = terrain.y ?? 0;
-    if (Math.abs(dir.y) < EPS) return undefined;
-    const t = (ty - origin.y) / dir.y;
-    if (t < 0 || t > maxDist) return undefined;
-    const x = origin.x + dir.x * t;
-    const z = origin.z + dir.z * t;
-    if (Math.abs(x) > terrain.width / 2 || Math.abs(z) > terrain.depth / 2) return undefined;
-    return {
-      distance: t,
-      point: { x, y: ty, z },
-      normal: { x: 0, y: dir.y < 0 ? 1 : -1, z: 0 },
-      layers: TERRAIN_LAYERS,
-      surface: terrain.surface ?? 'grass',
-    };
-  }
-
   const surface = terrain.defaultSurface ?? 'grass';
   if (Math.abs(dir.x) < EPS && Math.abs(dir.z) < EPS) {
     if (Math.abs(dir.y) < EPS) return undefined;

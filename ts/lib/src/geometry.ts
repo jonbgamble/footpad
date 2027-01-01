@@ -1,5 +1,5 @@
-import { type ColliderPart, type PropCatalog, type PropInstance, type SurfaceKind,
-  type ZoneShape } from './map.ts';
+import type { ZoneShape } from './encounter.ts';
+import { type ColliderPart, type PropCatalog, type PropInstance, type SurfaceKind } from './map.ts';
 import { type Aabb, clipPolyY, invRotateVec, type Mat3, rotateVec, rotationMatrix, transformPoint,
   type Vec3 } from './math.ts';
 import type { RaycastHit } from './world.ts';

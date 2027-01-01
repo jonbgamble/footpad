@@ -2,8 +2,8 @@ import { ATTACK_ABILITY_ID, getAbilityDef } from 'lib/ability';
 import { ENV_OWNER_ID, type MissionState, type MovePace, type UnitId, type UnitState } from 'lib/gameJunk';
 import { simulateManeuver } from 'lib/maneuver';
 import type { TacticalWorld } from 'lib/world';
-import { isEditableTarget } from './camera';
-import type { Player } from './player';
+import { isEditableTarget } from './camera.ts';
+import type { Player } from './player.ts';
 
 export type CommandSlotId = 'move' | 'attack' | 'distract' | 'guard' | 'item';
 

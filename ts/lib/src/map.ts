@@ -1,3 +1,4 @@
+import type { ZoneDef } from './encounter.ts';
 import type { Vec3 } from './math.ts';
 
 // Bitmask controlling how a tactical collider interacts with gameplay queries.
@@ -52,41 +53,15 @@ export interface PropInstance {
   active?: boolean;
 }
 
-export type TerrainDef =
-  | {
-    kind: 'flat';
-    y?: number;
-    width: number;
-    depth: number;
-    surface?: SurfaceKind;
-  }
-  | {
-    kind: 'heightfield';
-    originX: number;
-    originZ: number;
-    cellSize: number;
-    cols: number;
-    rows: number;
-    // Row-major (z * cols + x) elevation samples in meters.
-    heights: Float32Array | number[];
-    defaultSurface?: SurfaceKind;
-  };
-
-export type ZoneKind = 'deploy' | 'extract' | 'restricted' | 'shadow' | 'light' | 'trigger';
-
-// PARKED FOR ENCOUNTER EDITOR: zones & waypoints are queried by TacticalWorld,
-// while interactive authoring will live in a future encounter/mission editor mode.
-export type ZoneShape =
-  | { kind: 'box'; min: Vec3; max: Vec3 }
-  | { kind: 'cylinder'; base: Vec3; radius: number; height: number }
-  // 'polygon' is supported by TacticalWorld.zonesAt; editor authoring deferred.
-  | { kind: 'polygon'; points: Array<{ x: number; z: number }>; minY: number; maxY: number };
-
-export interface ZoneDef {
-  id: string;
-  kind: ZoneKind;
-  shape: ZoneShape;
-  tags?: string[];
+export interface TerrainDef {
+  originX: number;
+  originZ: number;
+  cellSize: number;
+  cols: number;
+  rows: number;
+  // Row-major (z * cols + x) elevation samples in meters.
+  heights: Float32Array | number[];
+  defaultSurface?: SurfaceKind;
 }
 
 // PARKED: Reusable local-space segment for future procedural job assembly.
@@ -103,8 +78,8 @@ export interface MapDef {
   bounds: { min: Vec3; max: Vec3 };
   terrain: TerrainDef;
   props: PropInstance[];
+  // Legacy encounter fields; new encounter data belongs in EncounterDef (encounter.ts).
   zones: ZoneDef[];
-  // Named patrol or scripted waypoint paths.
   waypoints?: Record<string, Vec3[]>;
 }
 
@@ -190,31 +165,29 @@ export function parseMapDef(raw: unknown): MapDef {
     throw new Error(`Invalid MapDef "${m.id}": bounds.min exceeds bounds.max`);
   }
 
-  let terrain: TerrainDef;
-  if (m.terrain.kind === 'flat') {
-    if (!(m.terrain.width > 0) || !(m.terrain.depth > 0)) {
-      throw new Error(`Invalid flat terrain dimensions in "${m.id}"`);
-    }
-    terrain = { ...m.terrain };
-  } else if (m.terrain.kind === 'heightfield') {
-    const { cols, rows, cellSize, originX, originZ, heights } = m.terrain;
-    if (
-      !Number.isInteger(cols)
-      || cols < 2
-      || !Number.isInteger(rows)
-      || rows < 2
-      || !(cellSize > 0)
-      || !Number.isFinite(originX)
-      || !Number.isFinite(originZ)
-      || !heights
-      || heights.length !== cols * rows
-    ) {
-      throw new Error(`Invalid heightfield terrain in "${m.id}"`);
-    }
-    terrain = { ...m.terrain, heights: new Float32Array(heights) };
-  } else {
-    throw new Error(`Unknown terrain kind in "${m.id}"`);
+  const { cols, rows, cellSize, originX, originZ, heights, defaultSurface } = m.terrain;
+  if (
+    !Number.isInteger(cols)
+    || cols < 2
+    || !Number.isInteger(rows)
+    || rows < 2
+    || !(cellSize > 0)
+    || !Number.isFinite(originX)
+    || !Number.isFinite(originZ)
+    || !heights
+    || heights.length !== cols * rows
+  ) {
+    throw new Error(`Invalid terrain in "${m.id}"`);
   }
+  const terrain: TerrainDef = {
+    originX,
+    originZ,
+    cellSize,
+    cols,
+    rows,
+    heights: new Float32Array(heights),
+    ...(defaultSurface ? { defaultSurface } : {}),
+  };
 
   return {
     id: m.id,

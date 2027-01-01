@@ -1,5 +1,5 @@
-import type { Appearances } from './appearances';
-import type { PreviewState } from './unitPreview';
+import type { Appearances } from './appearances.ts';
+import type { PreviewState } from './unitPreview.ts';
 
 interface Workspace extends PreviewState {
   selected?: string;

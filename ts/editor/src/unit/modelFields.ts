@@ -1,6 +1,6 @@
 import { type AppearanceCatalog, resolveEffectiveTints } from 'client/appearance';
 import type { UnitAppearance } from 'lib/gameJunk';
-import { wrapSelectStepper } from '../selectStepper';
+import { wrapSelectStepper } from '../selectStepper.ts';
 
 const features = ['body', 'iris', 'brows', 'hair'];
 const complexions = [

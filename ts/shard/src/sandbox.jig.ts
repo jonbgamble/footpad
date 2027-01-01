@@ -1,30 +1,53 @@
-/**
- * THROW-AWAY JIG: starter squad, placeholder safehouse job, and interrupt test hook
- * for exercising tactical sandbox movement, LOS, and interrupt playback before real jobs/encounters exist.
- *
- * Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
- */
+// THROW-AWAY JIG: starter squad, placeholder safehouse job, and interrupt test hook
+// for exercising tactical sandbox movement, LOS, and interrupt playback before real jobs/encounters exist.
+//
+// Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
+import type { EncounterContext, EncounterDef } from 'lib/encounter';
 import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState,
   type UnitState } from 'lib/gameJunk';
 import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
 import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
 import { unitToVolume } from 'lib/tacticalWorld';
-import type { InterruptPayload, MapResolver, MissionSession, ShardConfig } from './shardServer.ts';
+import { planPatrolTurn } from './patrol.ts';
+import type { EncounterResolver, InterruptPayload, MissionSession, ShardConfig } from './shardServer.ts';
 
-export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[] {
-  let baseX = 0;
-  let baseZ = 0;
-  const deploy = map?.zones.find(z => z.kind === 'deploy');
-  if (deploy?.shape.kind === 'box') {
-    baseX = (deploy.shape.min.x + deploy.shape.max.x) * 0.5;
-    baseZ = (deploy.shape.min.z + deploy.shape.max.z) * 0.5 + 1;
-  } else if (deploy?.shape.kind === 'cylinder') {
-    baseX = deploy.shape.base.x;
-    baseZ = deploy.shape.base.z;
-  }
+export function createSandboxEncounter(map: MapDef): EncounterDef {
+  return {
+    id: `enc-${map.id}`,
+    mapId: map.id,
+    missionType: 'assault',
+    title: "Hijack the Duke's Convoy",
+    contactId: 'peasant-guild',
+    // Seed from legacy map.zones until clearing.json migrates off encounter fields.
+    zones: map.zones,
+    pods: [
+      {
+        id: 'pod-1',
+        units: [
+          {
+            id: 'g1',
+            name: 'Guard',
+            position: { x: 3.2, y: 0, z: 0 },
+            facing: -Math.PI / 2,
+            ap: 3,
+            maxAp: 3,
+            moveRate: 4.2,
+            appearance: { archetype: 'human-male', outfit: 'base' },
+          },
+        ],
+      },
+    ],
+    objectives: [{ id: 'obj-clear', kind: 'defeat' }],
+  };
+}
 
-  return [
+export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterContext): UnitState[] {
+  const anchor = encounter?.deployAnchor() ?? { x: 0, y: 0, z: 0 };
+  const baseX = anchor.x;
+  const baseZ = anchor.z + (encounter?.zonesOfKind('deploy')[0]?.shape.kind === 'box' ? 1 : 0);
+
+  const playerUnits: UnitState[] = [
     {
       id: 'u1',
       name: 'Rowan',
@@ -58,21 +81,30 @@ export function createSandboxSquad(ownerId: PlayerId, map?: MapDef): UnitState[]
       moveRate: 4.5,
       appearance: { archetype: 'human-male', outfit: 'base' },
     },
-    {
-      id: 'g1',
-      name: 'Guard',
-      ownerId: ENV_OWNER_ID,
-      position: { x: baseX + 3.2, y: 0, z: baseZ },
-      facing: -Math.PI / 2,
-      ap: 3,
-      maxAp: 3,
-      moveRate: 4.2,
-      appearance: { archetype: 'human-male', outfit: 'base' },
-    },
   ];
+
+  const envUnits: UnitState[] = (encounter?.def.pods ?? []).flatMap(pod =>
+    pod.units.map(spawn => ({
+      ...spawn,
+      ownerId: ENV_OWNER_ID,
+      position: {
+        x: baseX + spawn.position.x,
+        y: spawn.position.y,
+        z: baseZ + spawn.position.z,
+      },
+    }))
+  );
+
+  return [...playerUnits, ...envUnits];
 }
 
 export function planSandboxEnvTurn(session: MissionSession): PlannedAction[] {
+  const hasPatrol = session.encounter?.def.pods.some(
+    p => p.waypointGraph && Object.keys(p.waypointGraph.nodes).length > 0,
+  );
+  if (hasPatrol) {
+    return planPatrolTurn(session);
+  }
   const actions: PlannedAction[] = [];
   const { world } = session;
   const volumes = session.state.units.map(unitToVolume);
@@ -130,7 +162,7 @@ export function createSandboxConfig(
   loadBundle: (mapId: string) => Promise<{ map: MapDef; catalog: PropCatalog }>,
 ): ShardConfig {
   const cache = new Map<string, Promise<{ map: MapDef; catalog: PropCatalog }>>();
-  const resolveMap: MapResolver = jobId => {
+  const resolveEncounter: EncounterResolver = async jobId => {
     const mapId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_MAP;
     let pending = cache.get(mapId);
     if (!pending) {
@@ -140,11 +172,19 @@ export function createSandboxConfig(
       });
       cache.set(mapId, pending);
     }
-    return pending;
+    const bundle = await pending;
+    return { ...bundle, encounter: createSandboxEncounter(bundle.map) };
   };
 
   return {
-    resolveMap,
+    resolveEncounter,
+    evaluateOutcome(session) {
+      if (session.encounter?.def.missionType === 'assault') {
+        const remaining = session.state.units.some(u => u.ownerId === ENV_OWNER_ID);
+        return remaining ? undefined : 'victory';
+      }
+      return undefined;
+    },
     createUnits: createSandboxSquad,
     createSafehouse: createSandboxSafehouse,
     planEnvTurn: planSandboxEnvTurn,

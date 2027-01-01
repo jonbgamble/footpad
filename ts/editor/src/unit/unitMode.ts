@@ -1,16 +1,15 @@
-import { refreshManifest } from 'lib/asset';
 import type { UnitAppearance } from 'lib/gameJunk';
-import type { EditorMode } from '../mode';
-import { appearancesPath, loadAppearances, saveAppearances } from './appearances';
-import { renderModelFields } from './modelFields';
-import { wrapSelectStepper } from '../selectStepper';
-import { createUnitPreview } from './unitPreview';
-import { openUnitWorkspace } from './unitWorkspace';
+import type { EditorMode } from '../mode.ts';
+import { wrapSelectStepper } from '../selectStepper.ts';
+import { appearancesPath, loadAppearances, saveAppearances } from './appearances.ts';
+import { renderModelFields } from './modelFields.ts';
+import { createUnitPreview } from './unitPreview.ts';
+import { openUnitWorkspace } from './unitWorkspace.ts';
 
 export function createUnitMode(): EditorMode {
   return {
     id: 'units',
-    label: 'Unit Editor',
+    label: 'Unit',
     route: '/units',
     mount(ctx) {
       const { stage, topbar, leftPanel, rightPanel, bottomPanel, fileActions, docStatus } = ctx;
@@ -37,11 +36,14 @@ export function createUnitMode(): EditorMode {
       const model = rightPanel.querySelector('fieldset')!;
       const animation = rightPanel.querySelector<HTMLElement>('#animation')!;
       const message = rightPanel.querySelector('output')!;
-      const [create, duplicate, rename, remove] = rightPanel.querySelectorAll<HTMLButtonElement>('.btn-grid button');
+      const [create, duplicate, rename, remove] = rightPanel.querySelectorAll<HTMLButtonElement>(
+        '.btn-grid button',
+      );
       const report = (err: unknown) => {
         message.value = err instanceof Error ? err.message : String(err);
       };
       let dispose: (() => void) | undefined;
+      let onRefresh: ((previousUrls: Map<string, string>) => Promise<void>) | undefined;
       async function start() {
         const data = await loadAppearances();
         const workspace = await openUnitWorkspace();
@@ -55,9 +57,8 @@ export function createUnitMode(): EditorMode {
           preview.dispose();
           workspace.close();
         };
-        fileActions.innerHTML =
-          '<button>Refresh assets</button><button>Save catalog</button><button>Discard</button>';
-        const [refresh, publish, discard] = fileActions.querySelectorAll('button');
+        fileActions.innerHTML = '<button>Save catalog</button><button>Discard</button>';
+        const [publish, discard] = fileActions.querySelectorAll('button');
         let busy = false;
         let reloadCustom = false;
         const custom = () => state.draft?.custom ?? data.custom;
@@ -72,7 +73,6 @@ export function createUnitMode(): EditorMode {
           docStatus.classList.toggle('dirty', !!state.draft);
           publish!.disabled = busy || !state.draft || !!conflict;
           discard!.disabled = busy || !state.draft;
-          refresh!.disabled = busy;
           rightPanel.inert = busy;
           save();
         }
@@ -84,7 +84,7 @@ export function createUnitMode(): EditorMode {
         function update(next: UnitAppearance, rebuild = true) {
           edit()[select.value] = next;
           if (rebuild) render();
-          else preview.show(data.catalog, next).catch(report);
+          else preview.show(data.catalog, next, select.value).catch(report);
         }
         function render(name = select.value) {
           const { defaults, catalog } = data;
@@ -99,7 +99,7 @@ export function createUnitMode(): EditorMode {
           status();
           const app = current();
           renderModelFields(model, catalog, app, update);
-          preview.show(catalog, app).catch(report);
+          preview.show(catalog, app, select.value).catch(report);
         }
         function nameAppearance(action: 'New' | 'Duplicate' | 'Rename') {
           const name = prompt(`${action} appearance`, action === 'Rename' ? select.value : '')?.trim();
@@ -129,18 +129,17 @@ export function createUnitMode(): EditorMode {
           delete state.draft;
           render();
         };
-        async function request(saving: boolean) {
+        async function request(previousUrls?: Map<string, string>) {
           busy = true;
           status();
           try {
-            if (saving && state.draft) {
+            if (!previousUrls && state.draft) {
               reloadCustom = true;
               await saveAppearances(state.draft.previous, state.draft.custom);
               reloadCustom = false;
               data.custom = state.draft.custom;
               delete state.draft;
-            } else {
-              const previousUrls = await refreshManifest();
+            } else if (previousUrls) {
               preview.retire(previousUrls.values());
               reloadCustom ||= previousUrls.has(appearancesPath);
               Object.assign(data, await loadAppearances(reloadCustom ? undefined : data.custom));
@@ -154,12 +153,13 @@ export function createUnitMode(): EditorMode {
             if (canvas.isConnected) status();
           }
         }
-        refresh!.onclick = () => request(false);
-        publish!.onclick = () => request(true);
+        onRefresh = previousUrls => request(previousUrls);
+        publish!.onclick = () => request();
         render(state.selected);
       }
       start().catch(report);
       return {
+        onAssetsRefreshed: previousUrls => onRefresh?.(previousUrls),
         dispose() {
           dispose?.();
           rightPanel.inert = false;

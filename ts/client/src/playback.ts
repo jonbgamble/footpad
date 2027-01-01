@@ -12,8 +12,8 @@ import type { MapDef, PropCatalog } from 'lib/map';
 import type { Vec3 } from 'lib/math';
 import type { PlaybackStep } from 'lib/protocol';
 import type { TacticalWorld } from 'lib/world';
-import { createBoardScene } from './camera';
-import { createBoardMaterial, MapRenderer } from './mapRenderer';
+import { createBoardScene } from './camera.ts';
+import { createBoardMaterial, MapRenderer } from './mapRenderer.ts';
 
 const CAPSULE_HEIGHT = 1.8;
 const BOARD_SIZE = 40;

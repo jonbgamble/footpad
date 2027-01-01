@@ -1,5 +1,5 @@
 import { initManifest } from 'lib/asset';
-import { mountClient } from './mountClient';
+import { mountClient } from './mountClient.ts';
 
 const host = document.getElementById('client-root') ?? document.body;
 

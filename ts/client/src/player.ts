@@ -1,6 +1,6 @@
 import type { MissionState, PlannedAction, PlayerId, SafehouseState, TavernPosting } from 'lib/gameJunk';
 import type { ClientMessage, SafehouseCommand, ShardMessage, TavernCommand } from 'lib/protocol';
-import type { PlaybackHost } from './playback';
+import type { PlaybackHost } from './playback.ts';
 
 export interface ShardLink {
   send(msg: ClientMessage): void;

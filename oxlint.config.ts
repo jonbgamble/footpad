@@ -56,7 +56,7 @@ export default defineConfig({
     // 'import/no-empty-named-blocks': 'warn',
     // 'import/no-unassigned-import': 'off',
     // 'import/consistent-type-specifier-style': ['warn', 'prefer-top-level'], // or 'prefer-inline'
-    // 'import/extensions': ['warn', 'ignorePackages', { ts: 'always' }],
+    'import/extensions': ['warn', 'ignorePackages', { ts: 'always' }],
 
     // 'typescript/consistent-type-imports': ['warn', { prefer: 'type-imports', fixStyle: 'separate-type-imports' }],
     // 'typescript/consistent-type-exports': 'warn',

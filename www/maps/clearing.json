@@ -3,7 +3,6 @@
   "version": 1,
   "bounds": { "min": { "x": -20, "y": -1, "z": -20 }, "max": { "x": 20, "y": 10, "z": 20 } },
   "terrain": {
-    "kind": "heightfield",
     "originX": -20,
     "originZ": -20,
     "cellSize": 2,

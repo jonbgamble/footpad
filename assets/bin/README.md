@@ -19,6 +19,8 @@ Follow [../README.md](../README.md) for folder layout and `<kind>.<descriptor>.<
 - `outfit_lib.py` — shared headless-Blender helpers for skinned outfit generators (neutral grayscale swatches, BVH queries, body-shell extraction, weight transfer, hardware builders, glTF export, verification renders).
 - `generate-scout-corset.py` — generate the `scout-corset` skinned overlay for `unit.human-female` (`blender --background --python assets/bin/generate-scout-corset.py [-- --render-dir /tmp/out]`).
 - `generate-plate-cuirass.py` — run `blender --background --python assets/bin/generate-plate-cuirass.py` for `plate-cuirass` with leather sleeves. Append `-- --pauldron` for `plate-cuirass-pauldrons`. The Blender source keeps separate armor parts; the runtime overlay combines them by material.
+- `generate-faces.py` — replace temporary eye/brow geometry, add blink/gaze targets, and paint lips onto canonical body UVs after regenerating a rigged body.
+- `generate-hair.py` — rebuild the hair catalog and hair meshes from extracted MakeHuman/MPFB hair proxies (requires MPFB and ImageMagick).
 
 ## Rebuilding the Athletic Variant
 
@@ -56,14 +58,14 @@ node assets/bin/convert-asset.mjs <input> --uv-template [out.svg]
 Flags:
 
 - `--inspect` — print mesh stats (verts/tris/meter bounds/UVs/materials), armature bones & Hips height, images, and actions.
-Omit an output name to use the input basename without its final extension. For example, `unit.something.anim.fbx --anim` writes `www/anim/unit.something.anim.glb`. A bare `--uv-template` writes `<basename>.svg` in the working directory.
-
 - `--mesh <name>` (alias `--character`) — strips animations, resets to rest pose, applies scale/rotation to 1:1 meters, extracts images to `www/tex/*.webp`, strips baked image nodes, and writes `www/mesh/<name>.glb` (pass `<kind>.<descriptor>.mesh` as `<name>`, e.g. `unit.human-female.mesh`).
 - `--anim <name>` — strips meshes/materials, normalizes armature scale (scaling bone location keyframes to meters), renames the action, and writes `www/anim/<name>.glb` (pass `<kind>.<descriptor>.anim` as `<name>`, e.g. `unit.humanoid-walk.anim`).
 - `--uv-template <out.svg>` — writes a 1024×1024 UV wireframe SVG color-coded by dominant bone region (head = yellow, torso/arms = cyan, legs/feet = magenta).
 - `--no-textures` — skip extracting embedded textures.
 - `--embed-textures` — embed WebP textures inside the exported `.glb`.
 - `--webp-quality <1-100>` — WebP quality (default `90`).
+
+Omit an output name to use the input basename without its final extension. For example, `unit.something.anim.fbx --anim` writes `www/anim/unit.something.anim.glb`. A bare `--uv-template` writes `<basename>.svg` in the working directory.
 
 ## Runtime Integration
 

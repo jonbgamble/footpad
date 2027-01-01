@@ -1,12 +1,14 @@
 import '@babylonjs/core/Culling/ray';
-import { initManifest } from 'lib/asset';
-import { createMapEditorMode } from './maps/mapMode';
-import type { EditorMode, EditorModeInstance, EditorShellContext } from './mode';
-import { createSandboxMode } from './sandbox/sandboxMode';
-import { createUnitMode } from './units/unitMode';
+import { initManifest, refreshManifest } from 'lib/asset';
+import { createEncounterMode } from './encounter/encounterMode.ts';
+import { createMapEditorMode } from './map/mapMode.ts';
+import type { EditorMode, EditorModeInstance, EditorShellContext } from './mode.ts';
+import { createSandboxMode } from './sandbox/sandboxMode.ts';
+import { createUnitMode } from './unit/unitMode.ts';
 
 const topbarEl = document.getElementById('topbar')!;
 const modeTabsEl = document.getElementById('mode-tabs')!;
+const refreshBtnEl = document.getElementById('refresh-assets') as HTMLButtonElement;
 const fileActionsEl = document.getElementById('file-actions')!;
 const docStatusEl = document.getElementById('doc-status')!;
 const leftPanelEl = document.getElementById('sidebar-left')!;
@@ -14,7 +16,12 @@ const stageEl = document.getElementById('stage')!;
 const rightPanelEl = document.getElementById('sidebar-right')!;
 const bottomPanelEl = document.getElementById('panel-bottom')!;
 
-const modes: readonly EditorMode[] = [createSandboxMode(), createMapEditorMode(), createUnitMode()];
+const modes: readonly EditorMode[] = [
+  createSandboxMode(),
+  createMapEditorMode(),
+  createEncounterMode(),
+  createUnitMode(),
+];
 let activeMode: EditorMode | undefined;
 let activeInstance: EditorModeInstance | undefined;
 let switchSeq = 0;
@@ -77,6 +84,18 @@ function renderTopbarTabs(): void {
 
 window.addEventListener('popstate', () => {
   activateMode(modeForLocation(), false);
+});
+refreshBtnEl.addEventListener('click', async () => {
+  refreshBtnEl.disabled = true;
+  try {
+    const previousUrls = await refreshManifest();
+    await activeInstance?.onAssetsRefreshed?.(previousUrls);
+  } catch (err) {
+    docStatusEl.textContent = 'Refresh error';
+    console.error('Failed to refresh assets:', err);
+  } finally {
+    refreshBtnEl.disabled = false;
+  }
 });
 
 initManifest()

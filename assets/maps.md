@@ -4,10 +4,12 @@ Design notes for the map representation shared between the gameplay shard (`ts/s
 
 ## Package Boundaries
 
-- **`ts/lib`** — Pure TypeScript; zero Babylon, DOM, or Node dependencies. Owns wire protocol, manifest/map loaders, `MapDef` / collider schemas, and `TacticalWorld` spatial queries (ground sampling, raycasts, LOS, collision, pathfinding).
-- **`ts/shard`** — Depends on `ts/lib`. Owns `ShardServer`, maneuver/interrupt resolution, AI, Node transport, and `shard.worker.ts` so the browser Web Worker runs the same shard for single-player.
-- **`ts/client`** — Depends on `ts/lib` + Babylon.js (never `ts/shard`). Self-contained, embeddable game client (`mountClient`) that renders `MapDef` visuals and queries `TacticalWorld` locally for lag-free planning previews.
-- **`ts/editor`** — Depends on `ts/client` + `ts/lib` + Babylon.js. Browser authoring & dev workspace (`sandbox/`, `maps/`, etc.) that embeds `mountClient` or mounts dedicated authoring tools.
+See [../ts/README.md](../ts/README.md#package-responsibilities--boundaries) for the full package DAG and runtime rules. For maps specifically:
+
+- **`ts/lib`** owns `MapDef`, collider schemas, map/catalog loaders, and `TacticalWorld` spatial queries (ground sampling, raycasts, LOS, collision, pathfinding).
+- **`ts/shard`** runs `ShardServer` maneuver/interrupt resolution and AI against `TacticalWorld` (transport-agnostic; wrapped by `shard.worker.ts` for single-player and future `ts/nodejs` for multiplayer).
+- **`ts/client`** renders `MapDef` visuals and queries `TacticalWorld` locally for lag-free planning previews.
+- **`ts/editor`** embeds `mountClient` alongside authoring modes (`sandbox/`, `map/`, `unit/`, etc.).
 
 ## Core Principles
 

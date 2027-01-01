@@ -43,6 +43,7 @@ const EDITOR_ROUTE: RouteSpec = {
 const ROUTES: Record<string, RouteSpec> = {
   '/': EDITOR_ROUTE,
   '/editor': EDITOR_ROUTE,
+  '/encounter': EDITOR_ROUTE,
   '/units': EDITOR_ROUTE,
   '/editor.html': EDITOR_ROUTE,
   '/play': CLIENT_ROUTE,

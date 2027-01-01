@@ -1,3 +1,5 @@
+import { applyEncounterToMap, createEncounterContext, type EncounterContext, type EncounterDef,
+  type EncounterOutcome } from 'lib/encounter';
 import { ENV_OWNER_ID, type MissionId, type MissionState, type PlannedAction, type PlayerId,
   type SafehouseState, type TavernPosting, type UnitState } from 'lib/gameJunk';
 import { simulateManeuver } from 'lib/maneuver';
@@ -7,15 +9,17 @@ import type { ClientMessage, PlaybackStep, SafehouseCommand, ShardMessage,
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 
-export type ResolvedMap = { map: MapDef; catalog: PropCatalog };
-export type MapResolver = (jobId?: string) => ResolvedMap | undefined | Promise<ResolvedMap | undefined>;
+export type ResolvedEncounter = { encounter: EncounterDef; map: MapDef; catalog: PropCatalog };
+export type EncounterResolver = (
+  jobId?: string,
+) => ResolvedEncounter | undefined | Promise<ResolvedEncounter | undefined>;
 
 type InterruptStep = Extract<PlaybackStep, { kind: 'interrupt' }>;
 export type InterruptPayload = Omit<InterruptStep, 'kind' | 'promptId'>;
 
 export interface ShardConfig {
-  resolveMap?: MapResolver;
-  createUnits?: (ownerId: PlayerId, map?: MapDef) => UnitState[];
+  resolveEncounter?: EncounterResolver;
+  createUnits?: (ownerId: PlayerId, encounter?: EncounterContext) => UnitState[];
   createSafehouse?: (ownerId: PlayerId) => SafehouseState;
   planEnvTurn?: (session: MissionSession) => PlannedAction[];
   evaluateInterrupt?: (
@@ -23,6 +27,7 @@ export interface ShardConfig {
     unit: UnitState,
     action: PlannedAction,
   ) => InterruptPayload | undefined;
+  evaluateOutcome?: (session: MissionSession) => EncounterOutcome;
 }
 
 export interface ShardPeer {
@@ -33,6 +38,9 @@ export interface ShardPeer {
 export interface MissionSession {
   state: MissionState;
   world?: TacticalWorld;
+  encounter?: EncounterContext;
+  // Target waypoint node ID keyed by `EncounterPod.id`.
+  patrolTargets?: Map<string, string>;
   participants: Set<PlayerId>;
   deferredActions: PlannedAction[];
 }
@@ -107,10 +115,12 @@ export class ShardServer {
 
   protected async handleMissionStart(playerId: PlayerId, jobId?: string): Promise<void> {
     const id = `m${this.nextId++}`;
-    const resolved = await this.config.resolveMap?.(jobId);
+    const resolved = await this.config.resolveEncounter?.(jobId);
     if (!this.peers.has(playerId)) return;
-    const world = resolved ? createTacticalWorld(resolved.map, resolved.catalog) : undefined;
-    const units = this.config.createUnits ? this.config.createUnits(playerId, resolved?.map) : [];
+    const map = resolved ? applyEncounterToMap(resolved.map, resolved.encounter) : undefined;
+    const world = map && resolved ? createTacticalWorld(map, resolved.catalog) : undefined;
+    const encounter = resolved && world ? createEncounterContext(resolved.encounter, world) : undefined;
+    const units = this.config.createUnits ? this.config.createUnits(playerId, encounter) : [];
     if (world) {
       for (const u of units) {
         const g = world.sampleGround(u.position.x, u.position.z, u.position.y);
@@ -126,7 +136,13 @@ export class ShardServer {
       units,
       plan: [],
     };
-    this.missions.set(id, { state, world, participants: new Set([playerId]), deferredActions: [] });
+    this.missions.set(id, {
+      state,
+      world,
+      encounter,
+      participants: new Set([playerId]),
+      deferredActions: [],
+    });
     this.send(playerId, { type: 'mission.state', state });
   }
 
@@ -172,7 +188,7 @@ export class ShardServer {
     }
     session.state.round += 1;
     session.state.turn = 'player';
-    session.state.phase = 'planning';
+    session.state.phase = this.config.evaluateOutcome?.(session) ? 'complete' : 'planning';
     this.broadcast(
       { type: 'mission.playback', missionId: session.state.id, steps, state: session.state, turn: 'env' },
       session.participants,
@@ -301,7 +317,7 @@ export class ShardServer {
       if (unit) unit.ap += interruptedAt.step.bonusAp;
     } else {
       session.deferredActions = [];
-      session.state.phase = 'planning';
+      session.state.phase = this.config.evaluateOutcome?.(session) ? 'complete' : 'planning';
     }
 
     this.broadcast(

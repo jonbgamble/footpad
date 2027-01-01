@@ -3,11 +3,11 @@ import type { MapDef, PropCatalog } from 'lib/map';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
-import { createSandboxActorFactory } from './appearance.jig';
-import { Planner } from './planner';
-import { Playback, type UnitActorFactory } from './playback';
-import { createWorkerShardLink, Player, type ShardLink } from './player';
-import { mountTacticalHud, type TacticalHud } from './tacticalHud';
+import { createAppearanceActorFactory, loadAppearanceCatalog } from './appearance.ts';
+import { Planner } from './planner.ts';
+import { Playback, type UnitActorFactory } from './playback.ts';
+import { createWorkerShardLink, Player, type ShardLink } from './player.ts';
+import { mountTacticalHud, type TacticalHud } from './tacticalHud.ts';
 
 export interface ClientOptions {
   initialMapId?: string;
@@ -32,6 +32,9 @@ export interface ClientApp {
  * Mounts a self-contained Footpad game client inside `container`.
  * Owns its viewport canvas, Babylon scene, shard link, planner, and tactical HUD DOM,
  * with zero knowledge of any surrounding editor/dev chrome.
+ *
+ * Currently tactical-only. When safehouse/base rooms land (Dovecote, Tavern, Quarters, Study),
+ * keep shared runtime modules at the root and split layer UI into subfolders (e.g. `tactical/`, `base/`).
  */
 export function mountClient(container: HTMLElement, options: ClientOptions = {}): ClientApp {
   const root = document.createElement('div');
@@ -42,7 +45,7 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
   root.append(canvas);
   container.append(root);
 
-  const actorFactory = options.actorFactory ?? createSandboxActorFactory();
+  const actorFactory = options.actorFactory ?? createAppearanceActorFactory(loadAppearanceCatalog());
   const playback = new Playback(canvas, actorFactory);
   const link = options.link ?? createWorkerShardLink(jsUrl('shard.worker'));
   const player = new Player(link, playback);

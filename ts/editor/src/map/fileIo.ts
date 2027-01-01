@@ -85,12 +85,10 @@ export async function saveMapToServer(map: MapDef): Promise<boolean> {
 }
 
 export function serializeMapDef(map: MapDef): Record<string, unknown> {
-  const terrain = map.terrain.kind === 'heightfield'
-    ? {
-      ...map.terrain,
-      heights: Array.from(map.terrain.heights, h => Math.round(h * 100) / 100),
-    }
-    : { ...map.terrain };
+  const terrain = {
+    ...map.terrain,
+    heights: Array.from(map.terrain.heights, h => Math.round(h * 100) / 100),
+  };
 
   const out: Record<string, unknown> = {
     id: map.id,

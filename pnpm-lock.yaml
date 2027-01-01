@@ -30,12 +30,6 @@ importers:
         specifier: workspace:*
         version: link:../lib
 
-  ts/devServer:
-    dependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.5
-
   ts/editor:
     dependencies:
       '@babylonjs/core':
@@ -49,6 +43,12 @@ importers:
         version: link:../lib
 
   ts/lib: {}
+
+  ts/nodejs:
+    dependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
 
   ts/shard:
     dependencies:

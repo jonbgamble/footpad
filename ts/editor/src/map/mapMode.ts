@@ -8,14 +8,16 @@ import { createBoardScene, isEditableTarget } from 'client/camera';
 import { MapRenderer } from 'client/mapRenderer';
 import { parseMapDef, parsePropCatalog } from 'lib/map';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
-import type { EditorMode } from '../mode';
-import { wrapSelectStepper } from '../selectStepper';
-import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer, serializeMapDef } from './fileIo';
-import { MapOverlay } from './mapOverlay';
-import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels';
-import { createBlankMap, MapStore } from './mapStore';
-import { type ActiveMapToolId, createPlacePropTool, createSculptTool, createSelectTool, createTestQueryTool,
-  type MapTool, type SculptBrushOp, type ToolContext } from './mapTools';
+import { bindEditorCamera } from '../cameraStore.ts';
+import type { EditorMode } from '../mode.ts';
+import { wrapSelectStepper } from '../selectStepper.ts';
+import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer,
+  serializeMapDef } from './fileIo.ts';
+import { MapOverlay } from './mapOverlay.ts';
+import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels.ts';
+import { createBlankMap, MapStore } from './mapStore.ts';
+import { createPlacePropTool, createSculptTool, createSelectTool, createTestQueryTool, type MapTool,
+  type MapToolId, type SculptBrushOp, type ToolContext } from './mapTools.ts';
 
 function createCheckerMaterial(scene: Scene): { mat: StandardMaterial; tex: DynamicTexture } {
   const tex = new DynamicTexture(
@@ -75,13 +77,14 @@ export function createMapEditorMode(): EditorMode {
       try {
         initial = await loadMapBundle(DEFAULT_SANDBOX_MAP);
       } catch {
-        initial = { map: createBlankMap('untitled', 40, 40, 'flat'), catalog: {} };
+        initial = { map: createBlankMap('untitled', 40, 40, 2), catalog: {} };
       }
 
       const store = new MapStore(initial.map, initial.catalog);
       const { engine, scene, camera } = createBoardScene(canvas, {
         getBounds: () => store.snapshot.map.bounds,
       });
+      const cameraBinding = bindEditorCamera(camera);
       const resizeObs = new ResizeObserver(() => engine.resize());
       resizeObs.observe(canvas);
       engine.runRenderLoop(() => scene.render());
@@ -94,9 +97,6 @@ export function createMapEditorMode(): EditorMode {
         gridSnap: 0.5,
         checkerSize: 1,
         snapToGround: true,
-        // PARKED FOR ENCOUNTER EDITOR: zones & waypoints stay hidden during terrain/prop authoring.
-        showZones: false,
-        showWaypoints: false,
         showColliders: false,
         activeArchetype: Object.keys(initial.catalog)[0] ?? '',
         sculptOp: 'raise' as SculptBrushOp,
@@ -105,13 +105,13 @@ export function createMapEditorMode(): EditorMode {
         testStatus: '',
       };
 
-      const tools: Record<ActiveMapToolId, MapTool> = {
+      const tools: Record<MapToolId, MapTool> = {
         select: createSelectTool(),
         place: createPlacePropTool(),
         sculpt: createSculptTool(),
         test: createTestQueryTool(),
       };
-      let activeToolId: ActiveMapToolId = 'select';
+      let activeToolId: MapToolId = 'select';
       let activeTool: MapTool = tools.select;
 
       const makeToolCtx = (): ToolContext => ({
@@ -133,7 +133,7 @@ export function createMapEditorMode(): EditorMode {
         },
       });
 
-      const setActiveTool = (id: ActiveMapToolId) => {
+      const setActiveTool = (id: MapToolId) => {
         if (activeToolId === id) return;
         activeTool.deactivate?.(makeToolCtx());
         activeToolId = id;
@@ -145,8 +145,8 @@ export function createMapEditorMode(): EditorMode {
       const applyChecker = () => {
         if (!checkerTex) return;
         const { terrain } = store.snapshot.map;
-        const width = terrain.kind === 'flat' ? terrain.width : (terrain.cols - 1) * terrain.cellSize;
-        const depth = terrain.kind === 'flat' ? terrain.depth : (terrain.rows - 1) * terrain.cellSize;
+        const width = (terrain.cols - 1) * terrain.cellSize;
+        const depth = (terrain.rows - 1) * terrain.cellSize;
         checkerTex.uScale = width / (opts.checkerSize * 2);
         checkerTex.vScale = depth / (opts.checkerSize * 2);
       };
@@ -159,7 +159,7 @@ export function createMapEditorMode(): EditorMode {
           opts[key] = value;
           if (key === 'checkerSize') applyChecker();
           const snap = store.snapshot;
-          if (key === 'showColliders' || key === 'showZones' || key === 'showWaypoints') {
+          if (key === 'showColliders') {
             overlay.sync(snap.map, snap.catalog, snap.selection, opts);
           }
           refreshPanels();
@@ -252,11 +252,7 @@ export function createMapEditorMode(): EditorMode {
         }
       };
 
-      const btnNew = mkBtn('New Flat', () => store.loadMap(createBlankMap('untitled', 60, 60, 'flat')));
-      const btnNewHf = mkBtn(
-        'New Heightfield',
-        () => store.loadMap(createBlankMap('untitled', 60, 60, 'heightfield', 2)),
-      );
+      const btnNew = mkBtn('New', () => store.loadMap(createBlankMap('untitled', 60, 60, 2)));
       const btnSave = mkBtn('Save', () => {
         saveCurrentMap();
       });
@@ -293,7 +289,6 @@ export function createMapEditorMode(): EditorMode {
       ctx.fileActions.replaceChildren(
         mapStepper.element,
         btnNew,
-        btnNewHf,
         btnSave,
         btnOpen,
         btnExport,
@@ -335,6 +330,10 @@ export function createMapEditorMode(): EditorMode {
         renderer.ground.material = next.mat;
         oldMat?.dispose(false, true);
         applyChecker();
+        cameraBinding.activate(`map:${snap.map.id}`, snap.map.bounds, {
+          alpha: -Math.PI / 2,
+          beta: Math.PI / 3,
+        });
         overlay.sync(snap.map, snap.catalog, snap.selection, opts);
       };
 
@@ -347,11 +346,7 @@ export function createMapEditorMode(): EditorMode {
       const unsub = store.subscribe((snap, change) => {
         if (change === 'full') {
           overlay.setBrushRing();
-          if (activeToolId === 'sculpt') {
-            opts.testStatus = snap.map.terrain.kind === 'flat'
-              ? 'Map is flat — convert to heightfield in the panel to sculpt'
-              : '';
-          } else if (activeToolId === 'test') {
+          if (activeToolId === 'test') {
             activeTool.deactivate?.(makeToolCtx());
             activeTool.activate?.(makeToolCtx());
           }
@@ -458,6 +453,7 @@ export function createMapEditorMode(): EditorMode {
           !store.snapshot.dirty
           || confirm(`Discard unsaved changes to "${store.snapshot.map.id}"?`),
         dispose() {
+          cameraBinding.dispose();
           abort.abort();
           scene.onPointerObservable.remove(pointerObs);
           activeTool.deactivate?.(makeToolCtx());

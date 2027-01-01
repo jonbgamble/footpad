@@ -12,6 +12,7 @@ export interface EditorShellContext {
 
 export interface EditorModeInstance {
   canUnmount?(): boolean;
+  onAssetsRefreshed?(previousUrls: Map<string, string>): Promise<void> | void;
   dispose(): void;
 }
 

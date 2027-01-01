@@ -21,6 +21,18 @@ All `ts/build` output is teed in plain text to `ts/.build/build/dev.log`. Only a
 - Each package needs `tsconfig.json` extending `../tsconfig.base.json`.
 - `exports` must supply `types` + `import.default` (`./dist/*`) for `tsc --build`, and `import.source` (`./src/*`) for esbuild (`conditions: ['source']`).
 
+### Package Responsibilities & Boundaries
+
+- **`lib`** (no deps) — Pure ES2022 shared types, protocol, deterministic simulation, and manifest/asset URLs (`asset.ts`, `mapLoader.ts`). Non-browser runtimes inject an `AssetSource` into `initManifest()`.
+- **`shard`** (`-> lib`) — Transport-agnostic gameplay server core (no DOM, no Babylon) that runs identically in a Web Worker (`shard.worker.ts`) and a future Node server wrapper.
+- **`client`** (`-> lib`, Babylon.js) — Embeddable game client with zero knowledge of editor chrome or `/dev/*` endpoints. **Never** imports `shard`; the single-player worker is resolved strictly by runtime URL via `jsUrl('shard.worker')`. Pure runtime requests always go through `assetUrl()` (hashed URLs only).
+- **`editor`** (`-> client, lib`, Babylon.js) — Browser authoring/dev shell mounting `client` alongside authoring modes (owns `/dev/*` calls and mutable authoring I/O).
+- **`nodejs`** (Node-only) — Process wrappers packaged for Node rather than the DOM (`nodejs.devServer.ts` now; future `nodejs.shardServer.ts` wrapping `shard`).
+
+**Conventions:**
+- Relative imports use explicit `.ts` extensions (enforced by `oxlint`; `tsc` rewrites them via `rewriteRelativeImportExtensions`).
+- Throwaway harnesses (`*.jig.ts`) may live in any package but must not be imported across package boundaries.
+
 ## `package.json` `"build"` Directives
 
 Path resolution (micromatch globs supported):
@@ -37,7 +49,7 @@ String or array of package-relative browser entry points.
 
 ### `dev`
 
-Package-relative Node entry point (e.g. `src/devServer.ts` in `ts/devServer`). Bundled separately for Node without code splitting to `ts/.build/build/devServer.mjs`, and restarted by `-d` whenever rebuilt cleanly.
+Package-relative Node entry point (e.g. `src/nodejs.devServer.ts` in `ts/nodejs`). Bundled separately for Node without code splitting to `ts/.build/build/devServer.mjs`, and restarted by `-d` whenever rebuilt cleanly.
 
 ### `sync`
 

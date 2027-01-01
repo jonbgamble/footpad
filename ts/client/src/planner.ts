@@ -19,8 +19,8 @@ import { roundVec3, type Vec3 } from 'lib/math';
 import { samplePathIntervals } from 'lib/pathfind';
 import { unitToVolume } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
-import type { Playback } from './playback';
-import type { Player } from './player';
+import type { Playback } from './playback.ts';
+import type { Player } from './player.ts';
 
 const RING_Y = 0.03;
 const PATH_Y = 0.09;

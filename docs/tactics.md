@@ -19,6 +19,17 @@ A complete player turn consists of zero or more of these maneuvers and is follow
 5. Minstrel consumes health potion as their last action
 6. **Everyone clicks End Turn**
 
+## Stealth and visibility
+
+Map terrain visibility
+
 ## Collaboration
 
 The group will choose actions collaboratively using a form of the single player interface augmented with suggestion, map pings, chat. The "suggestion" mechanism lets you propose an action for another player's footpad (to synergize with your own). After missions (on a hypothetical public hosted service), players may grade each other on the "pleasant scale" - hopefully to identify bad actors but also to provide people who "quarterback" excessively (and to the detriment of others) a gentle nudge to stop being a knowitall.
+
+## Maps, Encounters & Patrols
+
+- **Maps vs. Encounters:** Physical maps are reusable geometry (terrain, bounds, props) with no embedded gameplay data. Encounters layer zones, extra props, objectives, enemy pods, and patrol graphs on top of a map reference so one map can host multiple jobs without duplicating maps.
+- **Pods & Patrol Graphs:** Enemy units are always grouped into pods (a solo enemy is a pod of size 1). Each pod is the unit of patrol and activation, owns an optional directed waypoint graph, and navigates it together as a single unit while unalerted. Outgoing edge weights are summed at each node for traversal probability, defaulting to `1` when omitted. Long-term intent: the waypoint graph isn't limited to enemy units (any moving environment element—such as a drifting hazard or cloud—can reuse it), and edges may become conditional (filtered by predicates resolved by key/tag before summing weights).
+
+See the shared encounter definitions in the `lib` package, patrol planning in the `shard` package, and the corresponding authoring modes in `editor`.

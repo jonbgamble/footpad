@@ -5,7 +5,6 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { VertexBuffer } from '@babylonjs/core/Meshes/buffer';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -65,7 +64,7 @@ export class MapRenderer {
     return this.propNodes.get(propId);
   }
 
-  updateTerrainHeights(terrain: Extract<TerrainDef, { kind: 'heightfield' }>): void {
+  updateTerrainHeights(terrain: TerrainDef): void {
     const positions = this.ground.getVerticesData(VertexBuffer.PositionKind);
     const indices = this.ground.getIndices();
     if (!positions || !indices) return;
@@ -149,13 +148,6 @@ export function buildColliderMesh(name: string, part: ColliderPart, scene: Scene
 }
 
 function buildTerrainMesh(terrain: TerrainDef, scene: Scene): Mesh {
-  if (terrain.kind === 'flat') {
-    const mesh = CreateGround('ground', { width: terrain.width, height: terrain.depth }, scene);
-    mesh.position.y = terrain.y ?? 0;
-    mesh.material = createBoardMaterial(scene, terrain.width, terrain.depth);
-    return mesh;
-  }
-
   const { cols, rows, cellSize, originX, originZ, heights } = terrain;
   const positions = new Float32Array(cols * rows * 3);
   const uvs = new Float32Array(cols * rows * 2);
