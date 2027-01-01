@@ -29,7 +29,14 @@
     },
     "sockets": {
       "helm": { "bone": "mixamorig:Head" }
-    }
+    },
+    "springColliders": [
+      { "bone": "mixamorig:Neck", "radius": 0.07 },
+      { "bone": "mixamorig:Spine2", "radius": 0.10 },
+      { "bone": "mixamorig:Spine1", "radius": 0.085 },
+      { "bone": "mixamorig:Spine", "radius": 0.09 },
+      { "bone": "mixamorig:Hips", "radius": 0.125 }
+    ]
   },
   "human-female-athletic": {
     "label": "Human Female Athletic",
@@ -61,7 +68,14 @@
     },
     "sockets": {
       "helm": { "bone": "mixamorig:Head" }
-    }
+    },
+    "springColliders": [
+      { "bone": "mixamorig:Neck", "radius": 0.07 },
+      { "bone": "mixamorig:Spine2", "radius": 0.10 },
+      { "bone": "mixamorig:Spine1", "radius": 0.085 },
+      { "bone": "mixamorig:Spine", "radius": 0.09 },
+      { "bone": "mixamorig:Hips", "radius": 0.125 }
+    ]
   },
   "human-male": {
     "label": "Human Male",

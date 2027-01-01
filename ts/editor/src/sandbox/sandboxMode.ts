@@ -4,6 +4,7 @@ import { ENV_OWNER_ID } from 'lib/gameJunk';
 import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
 import { fetchServerMapList } from '../maps/fileIo';
 import type { EditorMode } from '../mode';
+import { wrapSelectStepper } from '../selectStepper';
 import { loadAppearances } from '../units/appearances';
 import { mountWorldDebug } from './worldDebug.jig';
 
@@ -80,6 +81,8 @@ export function createSandboxMode(): EditorMode {
       const mapLabel = document.createElement('span');
       mapLabel.textContent = 'Map';
       const mapSelect = document.createElement('select');
+      mapSelect.setAttribute('aria-label', 'Map');
+      const mapStepper = wrapSelectStepper(mapSelect);
       const addMapOption = (id: string) => {
         const opt = document.createElement('option');
         opt.value = id;
@@ -87,7 +90,8 @@ export function createSandboxMode(): EditorMode {
         mapSelect.append(opt);
       };
       addMapOption(DEFAULT_SANDBOX_MAP);
-      mapField.append(mapLabel, mapSelect);
+      mapStepper.sync();
+      mapField.append(mapLabel, mapStepper.element);
 
       const actionGrid = document.createElement('div');
       actionGrid.className = 'btn-grid';
@@ -108,8 +112,9 @@ export function createSandboxMode(): EditorMode {
       const appearance = document.createElement('select');
       appearance.setAttribute('aria-label', 'Appearance');
       appearance.disabled = true;
+      const appearanceStepper = wrapSelectStepper(appearance);
       const worldDebugHost = document.createElement('div');
-      ctx.rightPanel.append(appearance, worldDebugHost);
+      ctx.rightPanel.append(appearanceStepper.element, worldDebugHost);
 
       let unmountWorldDebug: (() => void) | undefined;
       const client = mountClient(ctx.stage, {
@@ -117,6 +122,7 @@ export function createSandboxMode(): EditorMode {
           if (mapSelect.value !== map.id) {
             if (![...mapSelect.options].some(o => o.value === map.id)) addMapOption(map.id);
             mapSelect.value = map.id;
+            mapStepper.sync();
           }
           unmountWorldDebug?.();
           unmountWorldDebug = mountWorldDebug(
@@ -137,6 +143,7 @@ export function createSandboxMode(): EditorMode {
           ?? units.find(unit => unit.ownerId !== ENV_OWNER_ID);
       };
       const syncAppearance = () => {
+        appearanceStepper.sync();
         const unit = selectedUnit();
         appearance.disabled = !unit || !appearance.length;
         if (unit) {
@@ -164,7 +171,8 @@ export function createSandboxMode(): EditorMode {
       resetBtn.addEventListener('click', () => {
         client.startMission(mapSelect.value || DEFAULT_SANDBOX_MAP);
       });
-
+  mapStepper.sync();
+      
       fetchServerMapList().then(list => {
         if (!list) return;
         const cur = client.activeMapId ?? mapSelect.value ?? DEFAULT_SANDBOX_MAP;

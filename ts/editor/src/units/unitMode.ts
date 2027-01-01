@@ -3,6 +3,7 @@ import type { UnitAppearance } from 'lib/gameJunk';
 import type { EditorMode } from '../mode';
 import { appearancesPath, loadAppearances, saveAppearances } from './appearances';
 import { renderModelFields } from './modelFields';
+import { wrapSelectStepper } from '../selectStepper';
 import { createUnitPreview } from './unitPreview';
 import { openUnitWorkspace } from './unitWorkspace';
 
@@ -31,11 +32,12 @@ export function createUnitMode(): EditorMode {
         <fieldset class="section" id="model"></fieldset>
         <output role="status"></output>`;
       const select = rightPanel.querySelector('select')!;
+      const appearanceStepper = wrapSelectStepper(select);
       const kind = rightPanel.querySelector<HTMLElement>('#kind')!;
       const model = rightPanel.querySelector('fieldset')!;
       const animation = rightPanel.querySelector<HTMLElement>('#animation')!;
       const message = rightPanel.querySelector('output')!;
-      const [create, duplicate, rename, remove] = rightPanel.querySelectorAll('button');
+      const [create, duplicate, rename, remove] = rightPanel.querySelectorAll<HTMLButtonElement>('.btn-grid button');
       const report = (err: unknown) => {
         message.value = err instanceof Error ? err.message : String(err);
       };
@@ -88,6 +90,7 @@ export function createUnitMode(): EditorMode {
           const { defaults, catalog } = data;
           const names = [...Object.keys(defaults), ...Object.keys(custom()).sort()];
           select.replaceChildren(...names.map(key => new Option(key, key)));
+          appearanceStepper.sync();
           select.value = state.selected = names.includes(name) ? name : names[0]!;
           const locked = Object.hasOwn(defaults, select.value);
           kind.textContent = locked ? 'Read only' : 'Custom';

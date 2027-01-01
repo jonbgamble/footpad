@@ -10,6 +10,7 @@ import { assetUrl, fetchAssetJson, isDebugBuild } from 'lib/asset';
 import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
 import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback';
 import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig';
+import type { SpringChainSpec, SpringColliderSpec } from './springBones';
 
 export const DEFAULT_UNITS_CATALOG_PATH = 'catalogs/units.json';
 export const DEFAULT_OUTFITS_CATALOG_PATH = 'catalogs/outfits.json';
@@ -53,13 +54,17 @@ export interface ArchetypeSpec {
   defaultIdle: string;
   clips: Record<string, string>;
   sockets?: Partial<Record<GearSlot, BoneSocket>>;
+  springColliders?: SpringColliderSpec[];
 }
 
 export interface OutfitAsset {
   mesh?: string;
   overlays?: string[];
   textures?: Record<string, string>;
+  /** Optional grayscale alpha-test mask (white = visible, black = hidden) applied to the `body` material. */
+  hideMask?: string;
   baseTints?: BaseTintsMap;
+  springChains?: SpringChainSpec[];
 }
 
 export interface OutfitSpec {
@@ -81,7 +86,13 @@ export type GearSpec = BoneMeshGearSpec;
 export interface AppearanceCatalog {
   hair: Record<
     string,
-    { label: string; byArchetype: Record<string, string>; texture?: string; roots?: boolean }
+    {
+      label: string;
+      byArchetype: Record<string, string>;
+      texture?: string;
+      roots?: boolean;
+      springChains?: SpringChainSpec[];
+    }
   >;
   archetypes: Record<string, ArchetypeSpec>;
   outfits: Record<string, OutfitSpec>;
@@ -219,6 +230,10 @@ export function createAppearanceModel(scene: Scene, library: RigLibrary, id: str
       Object.entries(arch.clips).map(([k, p]) => [k, assetUrl(p)]),
     );
     const nextKey = JSON.stringify([
+      arch.springColliders,
+      outfitAsset.hideMask ? assetUrl(outfitAsset.hideMask) : undefined,
+      outfitAsset.springChains,
+      hair?.springChains,
       appearance.archetype,
       appearance.outfit,
       meshUrl,
@@ -260,11 +275,23 @@ export function createAppearanceModel(scene: Scene, library: RigLibrary, id: str
       nextRig.meshes,
       textures,
       effectiveTints,
+      outfitAsset.hideMask,
       scene,
       ownedMaterials,
       ownedTextures,
       baseColors,
     );
+
+    const springChains = [
+      ...(outfitAsset.springChains ?? []),
+      ...(hairMesh && hair?.springChains ? hair.springChains : []),
+    ];
+    if (springChains.length > 0) {
+      nextRig.setSpringBones({
+        chains: springChains,
+        colliders: arch.springColliders,
+      });
+    }
 
     equipEntries.forEach(([slot, item], i) => {
       const prop = nextProps[i]!;
@@ -310,12 +337,13 @@ function applyMaterialOverrides(
   meshes: readonly AbstractMesh[],
   textures: Record<string, string> | undefined,
   tints: Record<string, string> | undefined,
+  hideMask: string | undefined,
   scene: Scene,
   ownedMaterials: Material[],
   ownedTextures: Texture[],
   baseColors: Map<Material, Color3>,
 ): void {
-  if (!textures && !tints) return;
+  if (!textures && !tints && !hideMask) return;
   const cloned = new Map<Material, Material>();
 
   for (const mesh of meshes) {
@@ -323,7 +351,8 @@ function applyMaterialOverrides(
     if (!mat) continue;
     const texPath = textures?.[mat.name];
     const tintHex = tints?.[mat.name];
-    if (!texPath && !tintHex) continue;
+    const applyMask = Boolean(hideMask) && mat.name === 'body';
+    if (!texPath && !tintHex && !applyMask) continue;
 
     let next = cloned.get(mat);
     if (!next) {
@@ -342,6 +371,19 @@ function applyMaterialOverrides(
         ownedTextures.push(tex);
         if (next instanceof PBRMaterial) next.albedoTexture = tex;
         else if (next instanceof StandardMaterial) next.diffuseTexture = tex;
+      }
+      if (applyMask && hideMask) {
+        const maskTex = new Texture(assetUrl(hideMask), scene, false, false);
+        maskTex.getAlphaFromRGB = true;
+        ownedTextures.push(maskTex);
+        if (next instanceof PBRMaterial) {
+          next.opacityTexture = maskTex;
+          next.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+          next.alphaCutOff = 0.5;
+        } else if (next instanceof StandardMaterial) {
+          next.opacityTexture = maskTex;
+          next.alphaCutOff = 0.5;
+        }
       }
       if (tintHex) setMaterialColor(next, Color3.FromHexString(tintHex));
     }

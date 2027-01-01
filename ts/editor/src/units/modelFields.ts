@@ -1,5 +1,6 @@
 import { type AppearanceCatalog, resolveEffectiveTints } from 'client/appearance';
 import type { UnitAppearance } from 'lib/gameJunk';
+import { wrapSelectStepper } from '../selectStepper';
 
 const features = ['body', 'iris', 'brows', 'hair'];
 const complexions = [
@@ -36,7 +37,7 @@ export function renderModelFields(
     input.append(...choices);
     input.value = value;
     input.onchange = () => change(input.value);
-    row.append(label, input);
+    row.append(label, wrapSelectStepper(input).element);
     panel.append(row);
   }
 

@@ -6,8 +6,9 @@ import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { type AppearanceCatalog, createAppearanceModel } from 'client/appearance';
-import { RigLibrary } from 'client/rig';
+import { PORTRAIT_FACE_SCHEDULE, RigLibrary } from 'client/rig';
 import type { UnitAppearance } from 'lib/gameJunk';
+import { wrapSelectStepper } from '../selectStepper';
 
 export interface PreviewState {
   camera?: { alpha: number; beta: number; radius: number; target: number[] };
@@ -54,11 +55,13 @@ export function createUnitPreview(canvas: HTMLCanvasElement, controls: HTMLEleme
     <input aria-label="Frame" type="range" step="any">
     <div class="btn-grid"><button>Reset camera</button><button>Portrait</button></div>`;
   const clips = controls.querySelector('select')!;
-  const play = controls.querySelector('button')!;
+  const clipStepper = wrapSelectStepper(clips);
+  const play = controls.querySelector<HTMLButtonElement>('.section-head button')!;
   const frame = controls.querySelector('input')!;
   const output = controls.querySelector('output')!;
-  controls.querySelectorAll('button')[1]!.onclick = () => camera.restoreState();
-  controls.querySelectorAll('button')[2]!.onclick = () => {
+  const [resetCamera, portrait] = controls.querySelectorAll<HTMLButtonElement>('.btn-grid button');
+  resetCamera!.onclick = () => camera.restoreState();
+  portrait!.onclick = () => {
     const head = model.rig?.getNode('mixamorig:Head');
     if (!head) return;
     camera.setTarget(head.getAbsolutePosition().add(new Vector3(0, 0.07, 0)));
@@ -93,12 +96,14 @@ export function createUnitPreview(canvas: HTMLCanvasElement, controls: HTMLEleme
     library.release(retired);
     retired.clear();
     if (rig === previous) return;
+    rig.setFaceSchedule(PORTRAIT_FACE_SCHEDULE);
     for (const clip of rig.clips.values()) clip.enableBlending = false;
     clips.replaceChildren(new Option('Rest pose', ''),
       ...Array.from(rig.clips.keys(), name => new Option(name, name)));
     clips.value = state.clip === '' || rig.clips.has(state.clip ?? '')
       ? state.clip!
       : catalog.archetypes[appearance.archetype]!.defaultIdle;
+    clipStepper.sync();
     animate();
   };
   clips.onchange = () => {

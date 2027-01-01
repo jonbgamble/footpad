@@ -19,6 +19,221 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 base = runpy.run_path(str(BIN / 'generate-base-humans.py'))
 
+# Optional secondary-motion tail chains authored relative to the fitted hair's head center.
+SPRING_TAILS = {
+    'braid01': [{
+        'prefix': 'hair_tail',
+        'segments': 4,
+        'z_top_offset': -0.11,
+        'y_min': 0.01,
+        'stiffness': 0.12,
+        'damping': 0.25,
+        'gravity': -9.0,
+        'hitRadius': 0.035,
+    }],
+    'elvs-double-mh-braid': [
+        {
+            'prefix': 'hair_tail_l',
+            'segments': 4,
+            'z_top_offset': -0.11,
+            'x_min': 0.0,
+            'y_min': 0.01,
+            'stiffness': 0.12,
+            'damping': 0.25,
+            'gravity': -9.0,
+            'hitRadius': 0.035,
+        },
+        {
+            'prefix': 'hair_tail_r',
+            'segments': 4,
+            'z_top_offset': -0.11,
+            'x_max': 0.0,
+            'y_min': 0.01,
+            'stiffness': 0.12,
+            'damping': 0.25,
+            'gravity': -9.0,
+            'hitRadius': 0.035,
+        },
+    ],
+    'elvs-inverted-curly-bob': [
+        {
+            'prefix': 'hair_fl',
+            'segments': 2,
+            'z_top_offset': -0.06,
+            'x_min': 0.02,
+            'y_max': 0.02,
+            'stiffness': 0.25,
+            'damping': 0.35,
+            'gravity': -5.0,
+            'hitRadius': 0.01,
+        },
+        {
+            'prefix': 'hair_fr',
+            'segments': 2,
+            'z_top_offset': -0.06,
+            'x_max': -0.02,
+            'y_max': 0.02,
+            'stiffness': 0.25,
+            'damping': 0.35,
+            'gravity': -5.0,
+            'hitRadius': 0.01,
+        },
+    ],
+    'elvs-short-daisy-hair': [
+        {
+            'prefix': 'hair_fl',
+            'segments': 2,
+            'z_top_offset': -0.06,
+            'x_min': 0.02,
+            'y_max': 0.02,
+            'stiffness': 0.20,
+            'damping': 0.32,
+            'gravity': -6.5,
+            'hitRadius': 0.01,
+        },
+        {
+            'prefix': 'hair_fr',
+            'segments': 2,
+            'z_top_offset': -0.06,
+            'x_max': -0.02,
+            'y_max': 0.02,
+            'stiffness': 0.20,
+            'damping': 0.32,
+            'gravity': -6.5,
+            'hitRadius': 0.01,
+        },
+        {
+            'prefix': 'hair_back',
+            'segments': 2,
+            'z_top_offset': -0.06,
+            'y_min': 0.02,
+            'stiffness': 0.20,
+            'damping': 0.32,
+            'gravity': -6.5,
+            'hitRadius': 0.015,
+        },
+    ],
+    'long01': [{
+        'prefix': 'hair_tail',
+        'segments': 5,
+        'z_top_offset': -0.10,
+        'y_min': 0.01,
+        'stiffness': 0.14,
+        'damping': 0.28,
+        'gravity': -9.0,
+        'hitRadius': 0.035,
+    }],
+    'ponytail01': [{
+        'prefix': 'hair_tail',
+        'segments': 3,
+        'z_top_offset': -0.06,
+        'y_min': 0.04,
+        'stiffness': 0.14,
+        'damping': 0.25,
+        'gravity': -9.0,
+        'hitRadius': 0.03,
+    }],
+}
+
+
+def in_region(co, cfg):
+    if 'x_min' in cfg and co.x < cfg['x_min']:
+        return False
+    if 'x_max' in cfg and co.x > cfg['x_max']:
+        return False
+    if 'y_min' in cfg and co.y < cfg['y_min']:
+        return False
+    if 'y_max' in cfg and co.y > cfg['y_max']:
+        return False
+    return True
+
+
+def add_tail_chain(rig, obj, target, cfg):
+    """Add a bone chain along a trailing hair lock/region and return created bone names."""
+    z_top = target.z + cfg['z_top_offset']
+    tail_verts = [v for v in obj.data.vertices if v.co.z <= z_top and in_region(v.co, cfg)]
+    if len(tail_verts) < 10:
+        return []
+    z_bot = min(v.co.z for v in tail_verts)
+    n = cfg['segments']
+    step = (z_top - z_bot) / n
+    if step <= 0.01:
+        return []
+
+    points = []
+    for i in range(n + 1):
+        z_target = z_top - i * step
+        band = [v.co for v in tail_verts if abs(v.co.z - z_target) <= max(0.03, step * 0.45)]
+        if not band:
+            band = [v.co for v in tail_verts if abs(v.co.z - z_target) <= step]
+        avg = sum(band, Vector()) / len(band) if band else Vector((0, cfg.get('y_min', 0), z_target))
+        points.append(Vector((avg.x, avg.y, z_target)))
+
+    # Add connected bone chain under mixamorig:Head.
+    names = [f"{cfg['prefix']}_{i}" for i in range(n)]
+    prev_active = bpy.context.view_layer.objects.active
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    parent = eb['mixamorig:Head']
+    for i, name in enumerate(names):
+        bone = eb.new(name)
+        bone.head = points[i]
+        bone.tail = points[i + 1]
+        bone.parent = parent
+        bone.use_connect = i > 0
+        parent = bone
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.view_layer.objects.active = prev_active
+
+    # Smoothly blend weights from mixamorig:Head into the new chain along Z.
+    head_vg = obj.vertex_groups['mixamorig:Head']
+    tail_vgs = [obj.vertex_groups.new(name=name) for name in names]
+    blend_zone = step * 0.65
+    for v in obj.data.vertices:
+        if not in_region(v.co, cfg) or v.co.z > z_top + blend_zone:
+            continue
+        if v.co.z >= z_top:
+            t = (z_top + blend_zone - v.co.z) / blend_zone
+            head_vg.add([v.index], 1.0 - t, 'REPLACE')
+            tail_vgs[0].add([v.index], t, 'REPLACE')
+            continue
+        pos = max(0.0, min(float(n) - 1e-4, (z_top - v.co.z) / step))
+        i0 = min(n - 1, int(pos))
+        frac = pos - i0
+        if frac < 0.5 or i0 == n - 1:
+            # Blend with previous bone or Head in upper half of segment.
+            w_prev = 0.5 - frac
+            w_cur = 1.0 - w_prev
+            head_vg.remove([v.index])
+            if i0 == 0:
+                head_vg.add([v.index], w_prev, 'REPLACE')
+            else:
+                tail_vgs[i0 - 1].add([v.index], w_prev, 'REPLACE')
+            tail_vgs[i0].add([v.index], w_cur, 'REPLACE')
+        else:
+            # Blend toward next bone in lower half of segment.
+            w_next = frac - 0.5
+            w_cur = 1.0 - w_next
+            head_vg.remove([v.index])
+            tail_vgs[i0].add([v.index], w_cur, 'REPLACE')
+            tail_vgs[i0 + 1].add([v.index], w_next, 'REPLACE')
+    return names
+
+
+def remove_bones(rig, names):
+    if not names:
+        return
+    prev_active = bpy.context.view_layer.objects.active
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    for name in names:
+        if name in eb:
+            eb.remove(eb[name])
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.view_layer.objects.active = prev_active
+
 
 def property_path(source, key):
     for line in source.read_text(errors='replace').splitlines():
@@ -84,14 +299,31 @@ def fit(spec, proxies, catalog):
         attach_armature(obj, rig)
         obj.data.materials.clear()
         obj.data.materials.append(bpy.data.materials.get('hair') or base['make_mat']('hair', (1, 1, 1, 1), .78))
-        mesh = f'{folder}/unit.hair-{style}.mesh.glb'
+        tail_cfgs = SPRING_TAILS.get(style, [])
+        tail_bones = []
+        spring_chains = []
+        for tail_cfg in tail_cfgs:
+            created = add_tail_chain(rig, obj, target, tail_cfg)
+            if created:
+                tail_bones.extend(created)
+                spring_chains.append({
+                    'bones': created,
+                    'stiffness': tail_cfg['stiffness'],
+                    'damping': tail_cfg['damping'],
+                    'gravity': tail_cfg['gravity'],
+                    'hitRadius': tail_cfg['hitRadius'],
+                })
+        mesh = f'mesh/unit.humanoid-hair/{name}/unit.hair-{style}.mesh.glb'
         parts = [obj]
         if style == 'cortu-short-messy-hair':
             parts.append(roots(body, rig, target))
         export_overlay_glb(ROOT / 'www' / mesh, rig, parts)
+        remove_bones(rig, tail_bones)
         entry = catalog.setdefault(style, {'label': style.replace('-', ' ').title(), 'byArchetype': {}})
         if len(parts) > 1:
             entry['roots'] = True
+        if spring_chains:
+            entry['springChains'] = spring_chains
         entry['byArchetype'][name] = mesh
         if name == 'human-female':
             entry['byArchetype']['human-female-athletic'] = mesh
@@ -108,10 +340,16 @@ def fit(spec, proxies, catalog):
             bpy.data.objects.remove(part, do_unlink=True)
 
 
-sources = sorted(Path(sys.argv[sys.argv.index('--') + 1]).resolve().rglob('*.mhclo'))
+args = sys.argv[sys.argv.index('--') + 1:]
+merge = '--merge' in args
+dirs = [Path(arg).resolve() for arg in args if arg != '--merge']
+if len(dirs) != 1:
+    raise ValueError('Usage: ... -- [--merge] /path/to/extracted/hair')
+sources = sorted(dirs[0].rglob('*.mhclo'))
 if not sources:
     raise ValueError('No hair proxies found')
-styles = {}
+catalog_path = ROOT / 'www/catalogs/hair.json'
+styles = json.loads(catalog_path.read_text()) if merge and catalog_path.is_file() else {}
 for spec in base['SPECS']:
     fit(spec, sources, styles)
-(ROOT / 'www/catalogs/hair.json').write_text(json.dumps(styles, indent=2) + '\n')
+catalog_path.write_text(json.dumps(dict(sorted(styles.items())), indent=2) + '\n')

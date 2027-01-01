@@ -168,6 +168,23 @@ body[data-mode='units'] #model label {
   gap: 6px;
 }
 
+.select-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
+.select-stepper > select {
+  flex: 1;
+  min-width: 0;
+}
+
+.select-stepper > button {
+  padding: 3px 6px;
+  flex-shrink: 0;
+}
+
 body[data-mode='units'] #model label:has(input) {
   grid-template-columns: minmax(0, 1fr) 96px;
   overflow-wrap: anywhere;

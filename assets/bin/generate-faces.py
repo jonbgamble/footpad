@@ -37,9 +37,14 @@ def iris_texture():
     texture('iris', shade[..., None])
 
 
+def mouth_landmarks(male):
+    return (25 if male else 24), (72 if male else 62)
+
+
 def paint_skin(body, male, eye_height):
     size = 4096
     pixels = np.ones((size, size, 3), dtype=np.float32)
+    mouth_width, mouth_drop = mouth_landmarks(male)
     mesh = body.data
     mesh.calc_loop_triangles()
     uv = mesh.uv_layers.active.data
@@ -59,8 +64,8 @@ def paint_skin(body, male, eye_height):
         lateral, depth, height = (weights[inside] @ coords).T
         lateral = np.abs(lateral) * 1000
         drop = (eye_height - height) * 1000
-        width = lateral / (25 if male else 24)
-        line = (72 if male else 62) + 1.6 * width**2 - 1.1 * np.sin(width * pi)**2
+        width = lateral / mouth_width
+        line = mouth_drop + 1.6 * width**2 - 1.1 * np.sin(width * pi)**2
         distance = drop - line
         upper = 7 + 2 * np.exp(-((width - .29) * 6)**2)
         thickness = np.where(distance < 0, upper, 10) * np.maximum(0, 1 - width**1.7)
@@ -151,6 +156,10 @@ def build(name):
             center = Vector((eye_x if position.x > 0 else -eye_x, eye_y, eye_height))
             gaze.data[index].co = center + rotation @ (position - center)
     blink = body.shape_key_add(name='blink', from_mix=False)
+    smile = body.shape_key_add(name='smile', from_mix=False)
+    mouth_width, mouth_drop = mouth_landmarks(male)
+    mouth_x = mouth_width / 1000
+    mouth_z = eye_height - mouth_drop / 1000
     for point in mesh.vertices:
         lateral, depth, height = point.co
         offset = abs(lateral) - eye_x
@@ -160,6 +169,14 @@ def build(name):
         elif abs(offset) < .017 and abs(distance) < .012 and depth < eye_y - .006:
             weight = min(1, (.012 - abs(distance)) / .005, (.017 - abs(offset)) / .005)
             blink.data[point.index].co.z += weight * (-.002 - distance)
+        if point.index not in eyes and depth < eye_y + .025:
+            dx = abs(lateral) - mouth_x
+            dz = height - mouth_z
+            corner = np.exp(-(dx / .018)**2 - (dz / .016)**2)
+            cheek = np.exp(-((abs(lateral) - (mouth_x + .012)) / .022)**2 - ((height - (eye_height - .030)) / .018)**2)
+            smile.data[point.index].co.x += (1 if lateral >= 0 else -1) * corner * .0035
+            smile.data[point.index].co.y += corner * .0030
+            smile.data[point.index].co.z += corner * .0055 + cheek * .0015
     export_overlay_glb(ROOT / 'www' / (folder + '.glb'), rig, [body])
 
 

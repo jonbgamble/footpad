@@ -2,317 +2,349 @@
   "afro01": {
     "label": "Afro01",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-afro01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-afro01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-afro01.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-afro01.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-afro01.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-afro01.mesh.glb"
     },
     "texture": "tex/unit.hair-afro01.tex.webp"
-  },
-  "bob01": {
-    "label": "Bob01",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-bob01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-bob01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-bob01.mesh.glb"
-    },
-    "texture": "tex/unit.hair-bob01.tex.webp"
   },
   "bob02": {
     "label": "Bob02",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-bob02.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-bob02.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-bob02.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-bob02.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-bob02.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-bob02.mesh.glb"
     },
     "texture": "tex/unit.hair-bob02.tex.webp"
   },
   "braid01": {
     "label": "Braid01",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-braid01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-braid01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-braid01.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-braid01.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-braid01.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-braid01.mesh.glb"
     },
-    "texture": "tex/unit.hair-braid01.tex.webp"
-  },
-  "cortu-shaggy-green-hair": {
-    "label": "Cortu Shaggy Green Hair",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-cortu-shaggy-green-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-cortu-shaggy-green-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-cortu-shaggy-green-hair.mesh.glb"
-    },
-    "texture": "tex/unit.hair-cortu-shaggy-green-hair.tex.webp"
+    "texture": "tex/unit.hair-braid01.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_tail_0",
+          "hair_tail_1",
+          "hair_tail_2",
+          "hair_tail_3"
+        ],
+        "stiffness": 0.04,
+        "damping": 0.25,
+        "gravity": -19,
+        "hitRadius": 0.09
+      }
+    ]
   },
   "cortu-short-messy-hair": {
     "label": "Cortu Short Messy Hair",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-cortu-short-messy-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-cortu-short-messy-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-cortu-short-messy-hair.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-cortu-short-messy-hair.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-cortu-short-messy-hair.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-cortu-short-messy-hair.mesh.glb"
     },
     "roots": true,
     "texture": "tex/unit.hair-cortu-short-messy-hair.tex.webp"
   },
-  "cortu-straight-bangs": {
-    "label": "Cortu Straight Bangs",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-cortu-straight-bangs.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-cortu-straight-bangs.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-cortu-straight-bangs.mesh.glb"
-    },
-    "texture": "tex/unit.hair-cortu-straight-bangs.tex.webp"
-  },
-  "cortu-strawberry-cloud-hair": {
-    "label": "Cortu Strawberry Cloud Hair",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-cortu-strawberry-cloud-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-cortu-strawberry-cloud-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-cortu-strawberry-cloud-hair.mesh.glb"
-    },
-    "texture": "tex/unit.hair-cortu-strawberry-cloud-hair.tex.webp"
-  },
-  "culturalibre-hair-01": {
-    "label": "Culturalibre Hair 01",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-culturalibre-hair-01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-culturalibre-hair-01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-culturalibre-hair-01.mesh.glb"
-    },
-    "texture": "tex/unit.hair-culturalibre-hair-01.tex.webp"
-  },
   "culturalibre-hair-02": {
     "label": "Culturalibre Hair 02",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-culturalibre-hair-02.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-culturalibre-hair-02.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-culturalibre-hair-02.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-culturalibre-hair-02.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-culturalibre-hair-02.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-culturalibre-hair-02.mesh.glb"
     },
     "texture": "tex/unit.hair-culturalibre-hair-02.tex.webp"
-  },
-  "culturalibre-hair-05": {
-    "label": "Culturalibre Hair 05",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-culturalibre-hair-05.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-culturalibre-hair-05.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-culturalibre-hair-05.mesh.glb"
-    },
-    "texture": "tex/unit.hair-culturalibre-hair-05.tex.webp"
   },
   "culturalibre-hair-06": {
     "label": "Culturalibre Hair 06",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-culturalibre-hair-06.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-culturalibre-hair-06.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-culturalibre-hair-06.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-culturalibre-hair-06.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-culturalibre-hair-06.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-culturalibre-hair-06.mesh.glb"
     },
     "texture": "tex/unit.hair-culturalibre-hair-06.tex.webp"
+  },
+  "elvs-50s-updo": {
+    "label": "Elvs 50S Updo",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-50s-updo.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-50s-updo.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-50s-updo.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-50s-updo.tex.webp"
+  },
+  "elvs-braid-bun": {
+    "label": "Elvs Braid Bun",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-braid-bun.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-braid-bun.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-braid-bun.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-braid-bun.tex.webp"
+  },
+  "elvs-braided-rows": {
+    "label": "Elvs Braided Rows",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-braided-rows.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-braided-rows.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-braided-rows.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-braided-rows.tex.webp"
   },
   "elvs-double-mh-braid": {
     "label": "Elvs Double Mh Braid",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-elvs-double-mh-braid.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-elvs-double-mh-braid.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-elvs-double-mh-braid.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-double-mh-braid.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-double-mh-braid.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-double-mh-braid.mesh.glb"
     },
-    "texture": "tex/unit.hair-elvs-double-mh-braid.tex.webp"
+    "texture": "tex/unit.hair-elvs-double-mh-braid.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_tail_l_0",
+          "hair_tail_l_1",
+          "hair_tail_l_2",
+          "hair_tail_l_3"
+        ],
+        "stiffness": 0.04,
+        "damping": 0.25,
+        "gravity": -19,
+        "hitRadius": 0.06
+      },
+      {
+        "bones": [
+          "hair_tail_r_0",
+          "hair_tail_r_1",
+          "hair_tail_r_2",
+          "hair_tail_r_3"
+        ],
+        "stiffness": 0.04,
+        "damping": 0.25,
+        "gravity": -19,
+        "hitRadius": 0.06
+      }
+    ]
   },
-  "elvs-french-braid-variation": {
-    "label": "Elvs French Braid Variation",
+  "elvs-inverted-curly-bob": {
+    "label": "Elvs Inverted Curly Bob",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-elvs-french-braid-variation.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-elvs-french-braid-variation.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-elvs-french-braid-variation.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-inverted-curly-bob.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-inverted-curly-bob.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-inverted-curly-bob.mesh.glb"
     },
-    "texture": "tex/unit.hair-elvs-french-braid-variation.tex.webp"
+    "texture": "tex/unit.hair-elvs-inverted-curly-bob.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_fl_0",
+          "hair_fl_1"
+        ],
+        "stiffness": 0.12,
+        "damping": 0.35,
+        "gravity": -8.0,
+        "hitRadius": 0.01
+      },
+      {
+        "bones": [
+          "hair_fr_0",
+          "hair_fr_1"
+        ],
+        "stiffness": 0.25,
+        "damping": 0.35,
+        "gravity": -5.0,
+        "hitRadius": 0.01
+      }
+    ]
   },
-  "elvs-reverse-french-braid-bun": {
-    "label": "Elvs Reverse French Braid Bun",
+  "elvs-maxwell-hair": {
+    "label": "Elvs Maxwell Hair",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-elvs-reverse-french-braid-bun.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-elvs-reverse-french-braid-bun.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-elvs-reverse-french-braid-bun.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-maxwell-hair.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-maxwell-hair.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-maxwell-hair.mesh.glb"
     },
-    "texture": "tex/unit.hair-elvs-reverse-french-braid-bun.tex.webp"
+    "texture": "tex/unit.hair-elvs-maxwell-hair.tex.webp"
   },
-  "elvs-unkempt-french-braid": {
-    "label": "Elvs Unkempt French Braid",
+  "elvs-short-daisy-hair": {
+    "label": "Elvs Short Daisy Hair",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-elvs-unkempt-french-braid.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-elvs-unkempt-french-braid.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-elvs-unkempt-french-braid.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-short-daisy-hair.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-short-daisy-hair.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-short-daisy-hair.mesh.glb"
     },
-    "texture": "tex/unit.hair-elvs-unkempt-french-braid.tex.webp"
+    "texture": "tex/unit.hair-elvs-short-daisy-hair.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_fl_0",
+          "hair_fl_1"
+        ],
+        "stiffness": 0.08,
+        "damping": 0.32,
+        "gravity": -12,
+        "hitRadius": 0.02
+      },
+      {
+        "bones": [
+          "hair_fr_0",
+          "hair_fr_1"
+        ],
+        "stiffness": 0.2,
+        "damping": 0.32,
+        "gravity": -6.5,
+        "hitRadius": 0.01
+      },
+      {
+        "bones": [
+          "hair_back_0",
+          "hair_back_1"
+        ],
+        "stiffness": 0.2,
+        "damping": 0.32,
+        "gravity": -6.5,
+        "hitRadius": 0.015
+      }
+    ]
+  },
+  "elvs-short-side-do": {
+    "label": "Elvs Short Side Do",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-short-side-do.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-short-side-do.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-short-side-do.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-short-side-do.tex.webp"
+  },
+  "elvs-wavy-bob": {
+    "label": "Elvs Wavy Bob",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-wavy-bob.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-wavy-bob.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-wavy-bob.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-wavy-bob.tex.webp"
+  },
+  "elvs-witchy-lil-bob": {
+    "label": "Elvs Witchy Lil Bob",
+    "byArchetype": {
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-witchy-lil-bob.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-elvs-witchy-lil-bob.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-elvs-witchy-lil-bob.mesh.glb"
+    },
+    "texture": "tex/unit.hair-elvs-witchy-lil-bob.tex.webp"
   },
   "faydaen-hair-1": {
     "label": "Faydaen Hair 1",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-faydaen-hair-1.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-faydaen-hair-1.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-faydaen-hair-1.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-faydaen-hair-1.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-faydaen-hair-1.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-faydaen-hair-1.mesh.glb"
     },
     "texture": "tex/unit.hair-faydaen-hair-1.tex.webp"
-  },
-  "learning-anime-hair": {
-    "label": "Learning Anime Hair",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-learning-anime-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-learning-anime-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-learning-anime-hair.mesh.glb"
-    },
-    "texture": "tex/unit.hair-learning-anime-hair.tex.webp"
   },
   "littleright-bobcut-hair": {
     "label": "Littleright Bobcut Hair",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-littleright-bobcut-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-littleright-bobcut-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-littleright-bobcut-hair.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-littleright-bobcut-hair.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-littleright-bobcut-hair.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-littleright-bobcut-hair.mesh.glb"
     },
     "texture": "tex/unit.hair-littleright-bobcut-hair.tex.webp"
   },
   "long01": {
     "label": "Long01",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-long01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-long01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-long01.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-long01.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-long01.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-long01.mesh.glb"
     },
-    "texture": "tex/unit.hair-long01.tex.webp"
-  },
-  "o4saken-long01": {
-    "label": "O4Saken Long01",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-o4saken-long01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-o4saken-long01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-o4saken-long01.mesh.glb"
-    },
-    "texture": "tex/unit.hair-o4saken-long01.tex.webp"
+    "texture": "tex/unit.hair-long01.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_tail_0",
+          "hair_tail_1",
+          "hair_tail_2",
+          "hair_tail_3",
+          "hair_tail_4"
+        ],
+        "stiffness": 0.14,
+        "damping": 0.28,
+        "gravity": -9.0,
+        "hitRadius": 0.05
+      }
+    ]
   },
   "ponytail01": {
     "label": "Ponytail01",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-ponytail01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-ponytail01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-ponytail01.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-ponytail01.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-ponytail01.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-ponytail01.mesh.glb"
     },
-    "texture": "tex/unit.hair-ponytail01.tex.webp"
-  },
-  "rehmanpolanski-hair-bun-brown": {
-    "label": "Rehmanpolanski Hair Bun Brown",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-rehmanpolanski-hair-bun-brown.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-rehmanpolanski-hair-bun-brown.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-rehmanpolanski-hair-bun-brown.mesh.glb"
-    },
-    "texture": "tex/unit.hair-rehmanpolanski-hair-bun-brown.tex.webp"
+    "texture": "tex/unit.hair-ponytail01.tex.webp",
+    "springChains": [
+      {
+        "bones": [
+          "hair_tail_0",
+          "hair_tail_1",
+          "hair_tail_2"
+        ],
+        "stiffness": 0.1,
+        "damping": 0.25,
+        "gravity": -19.0,
+        "hitRadius": 0.03
+      }
+    ]
   },
   "short01": {
     "label": "Short01",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-short01.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-short01.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-short01.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-short01.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-short01.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-short01.mesh.glb"
     },
     "texture": "tex/unit.hair-short01.tex.webp"
   },
   "short02": {
     "label": "Short02",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-short02.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-short02.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-short02.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-short02.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-short02.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-short02.mesh.glb"
     },
     "texture": "tex/unit.hair-short02.tex.webp"
-  },
-  "short03": {
-    "label": "Short03",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-short03.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-short03.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-short03.mesh.glb"
-    },
-    "texture": "tex/unit.hair-short03.tex.webp"
   },
   "short04": {
     "label": "Short04",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-short04.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-short04.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-short04.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-short04.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-short04.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-short04.mesh.glb"
     },
     "texture": "tex/unit.hair-short04.tex.webp"
   },
   "sonntag78-blond-with-headband": {
     "label": "Sonntag78 Blond With Headband",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-sonntag78-blond-with-headband.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-sonntag78-blond-with-headband.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-sonntag78-blond-with-headband.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-sonntag78-blond-with-headband.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-sonntag78-blond-with-headband.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-sonntag78-blond-with-headband.mesh.glb"
     },
     "texture": "tex/unit.hair-sonntag78-blond-with-headband.tex.webp"
-  },
-  "sonntag78-junglebook-hair": {
-    "label": "Sonntag78 Junglebook Hair",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-sonntag78-junglebook-hair.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-sonntag78-junglebook-hair.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-sonntag78-junglebook-hair.mesh.glb"
-    },
-    "texture": "tex/unit.hair-sonntag78-junglebook-hair.tex.webp"
   },
   "toigo-blunt-bob": {
     "label": "Toigo Blunt Bob",
     "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-blunt-bob.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-blunt-bob.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-blunt-bob.mesh.glb"
+      "human-female": "mesh/unit.humanoid-hair/human-female/unit.hair-toigo-blunt-bob.mesh.glb",
+      "human-female-athletic": "mesh/unit.humanoid-hair/human-female/unit.hair-toigo-blunt-bob.mesh.glb",
+      "human-male": "mesh/unit.humanoid-hair/human-male/unit.hair-toigo-blunt-bob.mesh.glb"
     },
     "texture": "tex/unit.hair-toigo-blunt-bob.tex.webp"
-  },
-  "toigo-blunt-bob-with-bangs": {
-    "label": "Toigo Blunt Bob With Bangs",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-blunt-bob-with-bangs.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-blunt-bob-with-bangs.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-blunt-bob-with-bangs.mesh.glb"
-    },
-    "texture": "tex/unit.hair-toigo-blunt-bob-with-bangs.tex.webp"
-  },
-  "toigo-curled-under-bob": {
-    "label": "Toigo Curled Under Bob",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-curled-under-bob.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-curled-under-bob.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-curled-under-bob.mesh.glb"
-    },
-    "texture": "tex/unit.hair-toigo-curled-under-bob.tex.webp"
-  },
-  "toigo-curled-under-bob-with-bangs": {
-    "label": "Toigo Curled Under Bob With Bangs",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-curled-under-bob-with-bangs.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-curled-under-bob-with-bangs.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-curled-under-bob-with-bangs.mesh.glb"
-    },
-    "texture": "tex/unit.hair-toigo-curled-under-bob-with-bangs.tex.webp"
-  },
-  "toigo-inverted-bob": {
-    "label": "Toigo Inverted Bob",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-inverted-bob.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-inverted-bob.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-inverted-bob.mesh.glb"
-    },
-    "texture": "tex/unit.hair-toigo-inverted-bob.tex.webp"
-  },
-  "toigo-inverted-bob-with-bangs": {
-    "label": "Toigo Inverted Bob With Bangs",
-    "byArchetype": {
-      "human-female": "mesh/unit.human-female/unit.hair-toigo-inverted-bob-with-bangs.mesh.glb",
-      "human-female-athletic": "mesh/unit.human-female/unit.hair-toigo-inverted-bob-with-bangs.mesh.glb",
-      "human-male": "mesh/unit.human-male/unit.hair-toigo-inverted-bob-with-bangs.mesh.glb"
-    },
-    "texture": "tex/unit.hair-toigo-inverted-bob-with-bangs.tex.webp"
   }
 }

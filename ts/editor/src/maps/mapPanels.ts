@@ -1,4 +1,5 @@
 import type { PropInstance, ZoneDef, ZoneKind } from 'lib/map';
+import { wrapSelectStepper } from '../selectStepper';
 import type { MapSnapshot, MapStore } from './mapStore';
 import type { ActiveMapToolId, SculptBrushOp } from './mapTools';
 
@@ -79,7 +80,7 @@ export function mountLeftPanel(
     String(cb.getOptions().gridSnap),
     v => cb.setOption('gridSnap', Number(v)),
   );
-  snapRow.append(labelSpan('Grid'), gridSelect);
+  snapRow.append(labelSpan('Grid'), gridSelect.element);
 
   const checkerRow = div('field');
   const checkerInput = document.createElement('input');
@@ -190,7 +191,8 @@ export function mountLeftPanel(
       statusEl.hidden = !opts.testStatus;
       statusEl.textContent = opts.testStatus;
 
-      syncControlValue(gridSelect, String(opts.gridSnap));
+      syncControlValue(gridSelect.select, String(opts.gridSnap));
+      gridSelect.sync();
       syncControlValue(checkerInput, String(opts.checkerSize));
       snapYToggle.input.checked = opts.snapToGround;
       collidersToggle.input.checked = opts.showColliders;
@@ -474,7 +476,7 @@ export function renderParkedZoneInspector(root: HTMLElement, store: MapStore, zo
           if (target) target.kind = v as ZoneKind;
         }, false);
       },
-    ),
+    ).element,
   );
   sec.append(kindField, button('Delete Zone', () => store.deleteSelection(), false, 'danger'));
   root.append(sec);
@@ -578,7 +580,7 @@ function makeSelect(
   options: Array<[string, string]>,
   value: string,
   onChange: (v: string) => void,
-): HTMLSelectElement {
+) {
   const sel = document.createElement('select');
   for (const [val, label] of options) {
     const opt = document.createElement('option');
@@ -588,7 +590,7 @@ function makeSelect(
     sel.append(opt);
   }
   sel.addEventListener('change', () => onChange(sel.value));
-  return sel;
+  return wrapSelectStepper(sel);
 }
 
 function vec3Control(

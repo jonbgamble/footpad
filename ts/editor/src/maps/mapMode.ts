@@ -9,6 +9,7 @@ import { MapRenderer } from 'client/mapRenderer';
 import { parseMapDef, parsePropCatalog } from 'lib/map';
 import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
 import type { EditorMode } from '../mode';
+import { wrapSelectStepper } from '../selectStepper';
 import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer, serializeMapDef } from './fileIo';
 import { MapOverlay } from './mapOverlay';
 import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels';
@@ -178,7 +179,9 @@ export function createMapEditorMode(): EditorMode {
       let serverMapsAvailable = false;
       const mapSelect = document.createElement('select');
       mapSelect.title = 'Switch map in www/maps/';
-      mapSelect.hidden = true;
+      mapSelect.setAttribute('aria-label', 'Map');
+      const mapStepper = wrapSelectStepper(mapSelect);
+      mapStepper.element.hidden = true;
 
       const syncMapSelect = () => {
         if (!serverMapsAvailable) return;
@@ -198,6 +201,7 @@ export function createMapEditorMode(): EditorMode {
         if (document.activeElement !== mapSelect) {
           mapSelect.value = currentId;
         }
+        mapStepper.sync();
       };
 
       mapSelect.addEventListener('change', async () => {
@@ -206,6 +210,7 @@ export function createMapEditorMode(): EditorMode {
         if (!nextId || nextId === cur.map.id) return;
         if (cur.dirty && !confirm(`Discard unsaved changes to "${cur.map.id}"?`)) {
           mapSelect.value = cur.map.id;
+          mapStepper.sync();
           return;
         }
         try {
@@ -215,6 +220,7 @@ export function createMapEditorMode(): EditorMode {
         } catch (err) {
           alert(`Failed to load ${nextId}.json: ${err instanceof Error ? err.message : String(err)}`);
           mapSelect.value = store.snapshot.map.id;
+          mapStepper.sync();
         }
       });
 
@@ -222,7 +228,7 @@ export function createMapEditorMode(): EditorMode {
         if (!list) return;
         serverMapsAvailable = true;
         for (const id of list) knownMaps.add(id);
-        mapSelect.hidden = false;
+        mapStepper.element.hidden = false;
         syncMapSelect();
       });
 
@@ -285,7 +291,7 @@ export function createMapEditorMode(): EditorMode {
       const btnUndo = mkBtn('Undo', () => store.undo());
       const btnRedo = mkBtn('Redo', () => store.redo());
       ctx.fileActions.replaceChildren(
-        mapSelect,
+        mapStepper.element,
         btnNew,
         btnNewHf,
         btnSave,
