@@ -6,8 +6,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { assetUrl, fetchAssetJson, isDebugBuild } from 'lib/asset';
-import type { GearSlot, UnitAppearance, UnitState } from 'lib/gameJunk';
+import { assetUrl, fetchAssetJson, isDebugBuild } from 'lib/asset.ts';
+import type { MovePace } from 'lib/encounter.ts';
+import { ENV_OWNER_ID, type GearSlot, type UnitAppearance, type UnitState } from 'lib/unit.ts';
 import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './playback.ts';
 import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig.ts';
 import type { SpringChainSpec, SpringColliderSpec } from './springBones.ts';
@@ -114,6 +115,18 @@ export function resolveEffectiveTints(
 
 export type AppearanceResolver = (unit: UnitState, index: number) => UnitAppearance;
 
+const PACE_CLIP: Record<MovePace, string> = {
+  sneak: 'sneak-fast',
+  sprint: 'run',
+};
+
+// Measured stance-phase ground speed (m/s per 1.0m Hips height) from www/anim/*.anim.glb.
+const CLIP_NORM_SPEED: Readonly<Record<string, number>> = {
+  'sneak-fast': 3.59,
+  walk: 1.19,
+  run: 3.58,
+};
+
 /**
  * Builds a UnitActorFactory backed by AppearanceCatalog + RigLibrary.
  * Supports live swapping of full outfit sets, rigid bone-mounted gear, and material tints.
@@ -133,10 +146,21 @@ export function createAppearanceActorFactory(
     placeholder.root.parent = root;
 
     const model = createAppearanceModel(scene, library, unit.id);
+    const isEnv = unit.ownerId === ENV_OWNER_ID;
     let moving = false;
+    let movePace: MovePace = 'sneak';
+    let speedMps = 0;
+    let hipsY = 1;
     let idle = 'idle';
+    const currentClip =
+      () => (moving ? (isEnv && movePace === 'sneak' ? 'walk' : PACE_CLIP[movePace]) : idle);
     const play = (rig: RigInstance, frame?: number) => {
-      if (!rig.play(moving ? 'walk' : idle, true, frame)) rig.pose('walk');
+      const clip = currentClip();
+      const baseSpeed = moving ? CLIP_NORM_SPEED[clip] : undefined;
+      const ratio = baseSpeed && speedMps > 0
+        ? Math.max(0.1, Math.min(3, speedMps / (baseSpeed * hipsY)))
+        : 1;
+      if (!rig.play(clip, true, frame, ratio) && !rig.play('walk', true, frame, 1)) rig.pose('walk');
     };
     const applyAppearance = async (appearance: UnitAppearance) => {
       try {
@@ -148,11 +172,11 @@ export function createAppearanceActorFactory(
         placeholder?.dispose();
         placeholder = undefined;
         next.root.parent = root;
+        const hips = next.getNode('mixamorig:Hips');
+        if (hips && hips.position.y > 0.1) hipsY = hips.position.y;
         idle = catalog.archetypes[appearance.archetype]!.defaultIdle;
         play(next,
-          model.previousPlayback?.clipName === (moving ? 'walk' : idle)
-            ? model.previousPlayback.frame
-            : undefined);
+          model.previousPlayback?.clipName === currentClip() ? model.previousPlayback.frame : undefined);
       } catch (err) {
         console.error(`Failed to load appearance for ${unit.id}:`, err);
       }
@@ -161,8 +185,10 @@ export function createAppearanceActorFactory(
     if (initial) applyAppearance(initial);
     return {
       root,
-      setMoving(next) {
+      setMoving(next, pace = 'sneak', nextSpeedMps = 0) {
         moving = next;
+        movePace = pace;
+        speedMps = nextSpeedMps;
         if (model.rig) play(model.rig);
       },
       setAppearance: applyAppearance,

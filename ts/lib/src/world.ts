@@ -1,6 +1,6 @@
-import type { UnitId } from './gameJunk.ts';
 import type { MapDef, MapDynamicState, PropCatalog, PropInstance, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
+import type { UnitId } from './unit.ts';
 
 // Cylindrical tactical volume for a unit at a given stance.
 export interface UnitVolume {

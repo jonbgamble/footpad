@@ -1,7 +1,7 @@
-import type { MapDef, PropCatalog, PropInstance, TerrainDef } from 'lib/map';
-import type { Vec3 } from 'lib/math';
-import { createTacticalWorld } from 'lib/tacticalWorld';
-import type { TacticalWorld } from 'lib/world';
+import type { MapDef, PropCatalog, PropInstance, TerrainDef } from 'lib/map.ts';
+import type { Vec3 } from 'lib/math.ts';
+import { createTacticalWorld } from 'lib/tacticalWorld.ts';
+import type { TacticalWorld } from 'lib/world.ts';
 
 const MAX_HISTORY = 50;
 

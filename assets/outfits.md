@@ -47,11 +47,11 @@ Guide for authoring, texturing, rigging, and deploying wearable outfits and armo
 
 For the [athletic experiment](units.md#same-rig-experiment-human-female-athletic), compare three cases at the same camera and clip frame: the original outfit on the original body, a direct generator run against the new body, and the fitted result. A clean export does not establish fit.
 
-| Geometry | Direct run on the athletic body | Fitting rule |
-| --- | --- | --- |
-| Body shells and target-surface raycasts | Scout's corset and belts followed the narrower waist. Plate shorts widened with the hips. | Generate against the target. Do not add a second displacement. |
-| Fixed profiles and their hardware | Both cuirasses kept the old waist radius. The shorts covered parts of the side plates and brass edging. | Move profiles and attached trim together using the displacement between corresponding rigged bodies. Preserve the authored offset rather than snapping metal onto skin. |
-| Unchanged regions | Scout's sole exposed skin on toe-off on **both** bodies. | Treat it as a pre-existing boot issue. A convex hull in rest pose does not guarantee clearance when the toes bend. |
+| Geometry                                | Direct run on the athletic body                                                                         | Fitting rule                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Body shells and target-surface raycasts | Scout's corset and belts followed the narrower waist. Plate shorts widened with the hips.               | Generate against the target. Do not add a second displacement.                                                                                                          |
+| Fixed profiles and their hardware       | Both cuirasses kept the old waist radius. The shorts covered parts of the side plates and brass edging. | Move profiles and attached trim together using the displacement between corresponding rigged bodies. Preserve the authored offset rather than snapping metal onto skin. |
+| Unchanged regions                       | Scout's sole exposed skin on toe-off on **both** bodies.                                                | Treat it as a pre-existing boot issue. A convex hull in rest pose does not guarantee clearance when the toes bend.                                                      |
 
 Narrowing the shoulders exposed two dependencies. Scout's shoulder-based lateral cut removed faces at the hips. Use height alone for trousers and exclude the arms only near the top of the corset. For plate, fit the profiles **before** transferring skin weights so the bracers sample the relocated wrists.
 
@@ -61,8 +61,8 @@ Inspect front, back, profile and oblique views at matched points in walk, idle a
 
 Both `human-female` and `human-female-athletic` have separate overlays for the following outfits. They share material swatches, not mesh files.
 
-| Outfit | Description |
-| --- | --- |
-| `scout-corset` | Light armor: charcoal trousers, lighter charcoal linen shirt/sleeves, dark laced leather corset with tan front panel, high flared collar, layered pauldrons, full dark gauntlets, buckled belts/straps (no scabbards), tan knee guards, scalloped boot cuffs, dark boots. |
-| `plate-cuirass` | Midnight plate with fitted leather sleeves, folded cuffs, overlapping waist and hip plates, bracers and tall leather boots. |
-| `plate-cuirass-pauldrons` | Plate cuirass with asymmetric pauldrons and brass chevrons on the back. |
+| Outfit                    | Description                                                                                                                                                                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scout-corset`            | Light armor: charcoal trousers, lighter charcoal linen shirt/sleeves, dark laced leather corset with tan front panel, high flared collar, layered pauldrons, full dark gauntlets, buckled belts/straps (no scabbards), tan knee guards, scalloped boot cuffs, dark boots. |
+| `plate-cuirass`           | Midnight plate with fitted leather sleeves, folded cuffs, overlapping waist and hip plates, bracers and tall leather boots.                                                                                                                                               |
+| `plate-cuirass-pauldrons` | Plate cuirass with asymmetric pauldrons and brass chevrons on the back.                                                                                                                                                                                                   |

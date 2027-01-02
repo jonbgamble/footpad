@@ -9,7 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { type ColliderPart, type MapDef, type PropCatalog, TacticalLayer, type TerrainDef } from 'lib/map';
+import { type ColliderPart, type MapDef, type PropCatalog, TacticalLayer, type TerrainDef } from 'lib/map.ts';
 
 /**
  * Renders a shared MapDef + PropCatalog into a Babylon.js scene.

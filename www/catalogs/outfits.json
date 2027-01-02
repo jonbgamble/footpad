@@ -1,14 +1,8 @@
 {
   "base": {
     "label": "Base Body",
-    "baseTints": {
-      "default": {}
-    },
-    "byArchetype": {
-      "human-female": {},
-      "human-female-athletic": {},
-      "human-male": {}
-    }
+    "baseTints": { "default": {} },
+    "byArchetype": { "human-female": {}, "human-female-athletic": {}, "human-male": {} }
   },
   "plate-cuirass-pauldrons": {
     "label": "Plate Cuirass Pauldrons",

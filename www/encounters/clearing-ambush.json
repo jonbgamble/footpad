@@ -1,7 +1,7 @@
 {
   "id": "clearing-ambush",
   "mapId": "clearing",
-  "missionType": "assault",
+  "encounterType": "assault",
   "title": "Hijack the Duke's Convoy",
   "contactId": "peasant-guild",
   "props": [
@@ -41,14 +41,8 @@
       ],
       "startNodeId": "w1",
       "waypointGraph": {
-        "nodes": {
-          "w1": { "x": 3.2, "y": 0, "z": 0 },
-          "w2": { "x": 3.2, "y": 0, "z": 5.5 }
-        },
-        "edges": [
-          { "from": "w1", "to": "w2", "weight": 1 },
-          { "from": "w2", "to": "w1", "weight": 1 }
-        ]
+        "nodes": { "w1": { "x": 3.2, "y": 0, "z": 0 }, "w2": { "x": 3.2, "y": 0, "z": 5.5 } },
+        "edges": [{ "from": "w1", "to": "w2", "weight": 1 }, { "from": "w2", "to": "w1", "weight": 1 }]
       }
     },
     {

@@ -1,3 +1,4 @@
+import { objectStorage } from '../objectStorage.ts';
 import type { Appearances } from './appearances.ts';
 import type { PreviewState } from './unitPreview.ts';
 
@@ -7,22 +8,19 @@ interface Workspace extends PreviewState {
 }
 
 export async function openUnitWorkspace() {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('footpad-unit-editor', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('workspace');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+  const store = await objectStorage<Workspace, string>({
+    db: 'footpad-unit-editor',
+    store: 'workspace',
   });
-  const state = await new Promise<Workspace>((resolve, reject) => {
-    const request = db.transaction('workspace').objectStore('workspace').get('current');
-    request.onsuccess = () => resolve(request.result ?? {});
-    request.onerror = () => reject(request.error);
-  });
+  const state = await store.getOpt('current') ?? {};
   let timer: number | undefined;
+
   function flush() {
     clearTimeout(timer);
-    db.transaction('workspace', 'readwrite').objectStore('workspace').put(state, 'current');
+    timer = undefined;
+    store.put('current', state).catch(() => {});
   }
+
   window.addEventListener('pagehide', flush);
   return {
     state,
@@ -33,7 +31,6 @@ export async function openUnitWorkspace() {
     close() {
       window.removeEventListener('pagehide', flush);
       flush();
-      db.close();
     },
   };
 }

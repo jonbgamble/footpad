@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    "./*": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
+    "./*.ts": { "types": "./dist/*.d.ts", "import": { "source": "./src/*.ts", "default": "./dist/*.js" } }
   },
   "dependencies": { "@babylonjs/core": "^9.40.0", "@babylonjs/loaders": "^9.40.0", "lib": "workspace:*" },
   "build": {

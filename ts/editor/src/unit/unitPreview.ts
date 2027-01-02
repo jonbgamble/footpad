@@ -5,9 +5,9 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { type AppearanceCatalog, createAppearanceModel } from 'client/appearance';
-import { PORTRAIT_FACE_SCHEDULE, RigLibrary } from 'client/rig';
-import type { UnitAppearance } from 'lib/gameJunk';
+import { type AppearanceCatalog, createAppearanceModel } from 'client/appearance.ts';
+import { PORTRAIT_FACE_SCHEDULE, RigLibrary } from 'client/rig.ts';
+import type { UnitAppearance } from 'lib/unit.ts';
 import { bindEditorCamera, frameBoundsCamera } from '../cameraStore.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 

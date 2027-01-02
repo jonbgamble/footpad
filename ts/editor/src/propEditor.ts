@@ -3,10 +3,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { buildColliderMesh, type MapRenderer } from 'client/mapRenderer';
-import type { PropCatalog, PropInstance } from 'lib/map';
-import type { Vec3 } from 'lib/math';
-import type { TacticalWorld } from 'lib/world';
+import { buildColliderMesh, type MapRenderer } from 'client/mapRenderer.ts';
+import type { PropCatalog, PropInstance } from 'lib/map.ts';
+import type { Vec3 } from 'lib/math.ts';
+import type { TacticalWorld } from 'lib/world.ts';
 
 export function snapCoord(v: number, step: number): number {
   return step > 0 ? Math.round(v / step) * step : Math.round(v * 100) / 100;

@@ -1,7 +1,8 @@
-import { ATTACK_ABILITY_ID, getAbilityDef } from 'lib/ability';
-import { ENV_OWNER_ID, type MissionState, type MovePace, type UnitId, type UnitState } from 'lib/gameJunk';
-import { simulateManeuver } from 'lib/maneuver';
-import type { TacticalWorld } from 'lib/world';
+import { ATTACK_ABILITY_ID, getAbilityDef } from 'lib/ability.ts';
+import type { EncounterState, MovePace } from 'lib/encounter.ts';
+import { simulateManeuver } from 'lib/maneuver.ts';
+import { ENV_OWNER_ID, type UnitId, type UnitState } from 'lib/unit.ts';
+import type { TacticalWorld } from 'lib/world.ts';
 import { isEditableTarget } from './camera.ts';
 import type { Player } from './player.ts';
 
@@ -31,7 +32,6 @@ const COMMAND_SLOTS: readonly CommandSlotSpec[] = [
 
 const PACE_OPTIONS: readonly { id: MovePace; label: string }[] = [
   { id: 'sneak', label: 'Sneak' },
-  { id: 'walk', label: 'Walk' },
   { id: 'sprint', label: 'Sprint' },
 ];
 
@@ -114,7 +114,7 @@ export function mountTacticalHud(
   const listeners = new Set<TacticalHudListener>();
   const portraits = new Map<UnitId, PortraitCard>();
   const state: TacticalHudState = {
-    pace: 'walk',
+    pace: 'sneak',
     activeSlot: 'move',
   };
 
@@ -126,7 +126,7 @@ export function mountTacticalHud(
   const selectUnit = (unitId: UnitId | undefined) => {
     if (state.selectedUnitId === unitId) return;
     state.selectedUnitId = unitId;
-    const unit = player.snapshot.mission?.units.find(u => u.id === unitId);
+    const unit = player.snapshot.encounter?.units.find(u => u.id === unitId);
     emit(unit ? `Selected ${unit.name}` : undefined);
   };
 
@@ -198,7 +198,7 @@ export function mountTacticalHud(
   btnExecute.className = 'cmd-btn cmd-btn-execute';
   btnExecute.textContent = 'Execute';
   btnExecute.addEventListener('click', () => {
-    if (player.snapshot.mission?.phase === 'interrupt') {
+    if (player.snapshot.encounter?.phase === 'interrupt') {
       player.resolveInterrupt([]);
     } else {
       player.commitPlan();
@@ -248,7 +248,7 @@ export function mountTacticalHud(
 
   const renderPortraits = (
     squad: readonly UnitState[],
-    mission: MissionState,
+    encounter: EncounterState,
     remApByUnit: ReadonlyMap<UnitId, number> | undefined,
   ) => {
     const activeIds = new Set(squad.map(u => u.id));
@@ -259,7 +259,7 @@ export function mountTacticalHud(
       }
     }
 
-    const queuedIds = new Set(mission.plan.map(a => a.unitId));
+    const queuedIds = new Set(encounter.plan.map(a => a.unitId));
     squad.forEach((unit, idx) => {
       const card = ensurePortrait(unit, idx);
       if (portraitBar.children[idx] !== card.btn) {
@@ -294,8 +294,8 @@ export function mountTacticalHud(
   };
 
   const render = () => {
-    const mission = player.snapshot.mission;
-    if (!mission) {
+    const encounter = player.snapshot.encounter;
+    if (!encounter) {
       turnBanner.textContent = 'Loading…';
       delete turnBanner.dataset.turn;
       delete turnBanner.dataset.phase;
@@ -310,32 +310,32 @@ export function mountTacticalHud(
       return;
     }
 
-    const squad = mission.units.filter(u => u.ownerId !== ENV_OWNER_ID);
+    const squad = encounter.units.filter(u => u.ownerId !== ENV_OWNER_ID);
     if (!state.selectedUnitId || !squad.some(u => u.id === state.selectedUnitId)) {
       state.selectedUnitId = squad[0]?.id;
     }
 
-    const hasPlan = mission.plan.length > 0;
-    const sim = hasPlan ? simulateManeuver(mission.units, mission.plan, getWorld?.()) : undefined;
+    const hasPlan = encounter.plan.length > 0;
+    const sim = hasPlan ? simulateManeuver(encounter.units, encounter.plan, getWorld?.()) : undefined;
     const remApByUnit = sim?.ok ? sim.remainingAp : undefined;
 
-    renderPortraits(squad, mission, remApByUnit);
+    renderPortraits(squad, encounter, remApByUnit);
 
-    turnBanner.dataset.turn = mission.turn;
-    turnBanner.dataset.phase = mission.phase;
-    if (mission.turn === 'env') {
-      turnBanner.textContent = `Round ${mission.round} · Environment Turn`;
-    } else if (mission.phase === 'interrupt') {
-      turnBanner.textContent = `Interrupt · ${mission.activeInterrupt?.reason ?? 'Action Required'}`;
-    } else if (mission.phase === 'playback') {
-      turnBanner.textContent = `Round ${mission.round} · Executing Maneuver`;
-    } else if (mission.phase === 'complete') {
-      turnBanner.textContent = 'Job Complete';
+    turnBanner.dataset.turn = encounter.turn;
+    turnBanner.dataset.phase = encounter.phase;
+    if (encounter.turn === 'env') {
+      turnBanner.textContent = `Round ${encounter.round} · Environment Turn`;
+    } else if (encounter.phase === 'interrupt') {
+      turnBanner.textContent = `Interrupt · ${encounter.activeInterrupt?.reason ?? 'Action Required'}`;
+    } else if (encounter.phase === 'playback') {
+      turnBanner.textContent = `Round ${encounter.round} · Executing Maneuver`;
+    } else if (encounter.phase === 'complete') {
+      turnBanner.textContent = 'Encounter Complete';
     } else {
-      turnBanner.textContent = `Round ${mission.round} · Player Turn`;
+      turnBanner.textContent = `Round ${encounter.round} · Player Turn`;
     }
 
-    const canPlan = mission.turn === 'player' && mission.phase === 'planning';
+    const canPlan = encounter.turn === 'player' && encounter.phase === 'planning';
     const selected = squad.find(u => u.id === state.selectedUnitId);
     const selectedRemAp = selected ? (remApByUnit?.get(selected.id) ?? selected.ap) : 0;
 
@@ -360,17 +360,17 @@ export function mountTacticalHud(
       const modeLabel = state.activeSlot === 'move'
         ? `${activeSpec.label} (${state.pace})`
         : activeSpec.label;
-      const batchNote = hasPlan ? ` · ${mission.plan.length} staged` : '';
+      const batchNote = hasPlan ? ` · ${encounter.plan.length} staged` : '';
       cmdStatus.textContent =
         `${selected.name} · ${modeLabel} · ${selectedRemAp}/${selected.maxAp} AP${batchNote}`;
     }
 
     btnClear.disabled = !canPlan || !hasPlan;
-    if (mission.phase === 'interrupt') {
+    if (encounter.phase === 'interrupt') {
       btnExecute.textContent = 'Continue';
       btnExecute.disabled = false;
     } else {
-      btnExecute.textContent = hasPlan ? `Execute (${mission.plan.length})` : 'Execute';
+      btnExecute.textContent = hasPlan ? `Execute (${encounter.plan.length})` : 'Execute';
       btnExecute.disabled = !canPlan || !hasPlan;
     }
     btnEndTurn.disabled = !canPlan;
@@ -378,11 +378,11 @@ export function mountTacticalHud(
 
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.repeat || isEditableTarget(ev.target)) return;
-    const mission = player.snapshot.mission;
-    if (!mission) return;
+    const encounter = player.snapshot.encounter;
+    if (!encounter) return;
 
     if (ev.code === 'Tab') {
-      const squad = mission.units.filter(u => u.ownerId !== ENV_OWNER_ID);
+      const squad = encounter.units.filter(u => u.ownerId !== ENV_OWNER_ID);
       if (squad.length > 1) {
         ev.preventDefault();
         const curIdx = squad.findIndex(u => u.id === state.selectedUnitId);
@@ -399,9 +399,9 @@ export function mountTacticalHud(
       return;
     }
 
-    if (mission.turn !== 'player' || mission.phase !== 'planning') return;
+    if (encounter.turn !== 'player' || encounter.phase !== 'planning') return;
 
-    if (ev.code === 'Space' && mission.plan.length > 0) {
+    if (ev.code === 'Space' && encounter.plan.length > 0) {
       ev.preventDefault();
       player.commitPlan();
       return;

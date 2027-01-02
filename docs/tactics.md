@@ -19,6 +19,21 @@ A complete player turn consists of zero or more of these maneuvers and is follow
 5. Minstrel consumes health potion as their last action
 6. **Everyone clicks End Turn**
 
+IMPORTANT - We will likely need a limit on the amount of AP a player who has not acted can be allowed to lag
+behind the one who has spent the most. We don't want a game where you can park your three archers, then send a fast runner to spot in a first maneuver, then murder the guard with 3 footpads using full AP bars if the spotter turns up a guard...
+
+This limit may actually turn out to be 0, so "move it or lose it" in the multiplayer planning phase. But it's also likely we'll find a sweet spot like players may lag up to 2 AP behind the AP leader.
+
+### Parallel playback
+
+The shard resolves both player maneuvers and environment turns **sequentially** so state mutation, line-of-sight detection, and interrupt truncation stay deterministic. On the client, playback trades strict turn order for pace and readability:
+
+- Consecutive `move` steps are grouped into per-actor lanes and played **simultaneously**.
+- Each lane finishes inside a shared time slice scaled by `actorApSpent / maxApSpent` for that batch (so lighter moves finish proportionally earlier rather than waiting in sequence or stretching unnaturally).
+- `ability` and `interrupt` steps act as **barriers**: pending parallel moves complete first, abilities play sequentially so targets and damage stay readable, and interrupts halt playback immediately.
+
+In multiplayer this fits because maneuver join points already synchronize the party. Single player defaults to the same model, though if playtesting shows it's more fun to act with each footpad to completion in sequence, we can split it.
+
 ## Stealth and visibility
 
 Map terrain visibility
@@ -30,7 +45,7 @@ The group will choose actions collaboratively using a form of the single player 
 ## Maps, Encounters & Patrols
 
 - **Maps vs. Encounters:** Physical maps are reusable geometry (terrain, bounds, props) with no embedded gameplay data. Encounters layer zones, extra props, objectives, enemy pods, and patrol graphs on top of a map reference so one map can host multiple jobs without duplicating maps.
-- **Actors vs. Pods:** An *actor* is any individual entity that participates in turns or simulation (a footpad, guard, escorted NPC, drifting cloud, hazard). A *pod* is a grouping of actors (size 1..N) that coordinate as a unit—sharing a patrol graph/target, activating together, and able to split or merge mid-mission.
+- **Actors vs. Pods:** An _actor_ is any individual entity that participates in turns or simulation (a footpad, guard, escorted NPC, drifting cloud, hazard). A _pod_ is a grouping of actors (size 1..N) that coordinate as a unit—sharing a patrol graph/target, activating together, and able to split or merge mid-mission.
 - **Patrol Graphs:** Each pod owns an optional directed waypoint graph and navigates it together while unalerted. Outgoing edge weights are summed at each node for traversal probability, defaulting to `1` when omitted. Waypoint graphs aren't limited to enemy units (any moving environment actor can reuse them), and edges may become conditional (filtered by predicates resolved by key/tag before summing weights).
 
 See the shared encounter definitions in the `lib` package, patrol planning in the `shard` package, and the corresponding authoring modes in `editor`.

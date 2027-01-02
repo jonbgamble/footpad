@@ -1,5 +1,5 @@
-import { type AppearanceCatalog, resolveEffectiveTints } from 'client/appearance';
-import type { UnitAppearance } from 'lib/gameJunk';
+import { type AppearanceCatalog, resolveEffectiveTints } from 'client/appearance.ts';
+import type { UnitAppearance } from 'lib/unit.ts';
 import { colorSwatch, openColorPicker } from '../colorControls.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 

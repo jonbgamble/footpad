@@ -1,7 +1,7 @@
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { type ObjectStorage, objectStorage } from 'client/objectStorage';
-import type { Vec3 } from 'lib/math';
+import type { Vec3 } from 'lib/math.ts';
+import { type ObjectStorage, objectStorage } from './objectStorage.ts';
 
 export interface CameraState {
   alpha: number;

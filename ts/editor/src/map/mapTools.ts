@@ -1,10 +1,10 @@
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import type { MapRenderer } from 'client/mapRenderer';
-import type { TerrainDef } from 'lib/map';
-import type { Vec3 } from 'lib/math';
-import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
+import type { MapRenderer } from 'client/mapRenderer.ts';
+import type { TerrainDef } from 'lib/map.ts';
+import type { Vec3 } from 'lib/math.ts';
+import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld.ts';
 import { pickWalkablePoint as sharedPickWalkablePoint } from '../propEditor.ts';
 import type { MapOverlay } from './mapOverlay.ts';
 import type { MapStore } from './mapStore.ts';

@@ -1,16 +1,18 @@
 // THROW-AWAY JIG: starter squad, placeholder safehouse job, and interrupt test hook
 // for exercising tactical sandbox movement, LOS, and interrupt playback before real jobs/encounters exist.
 //
-// Replace with data-driven job/encounter definitions when real mission & safehouse specs land.
-import type { EncounterContext, EncounterDef } from 'lib/encounter';
-import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState,
-  type UnitState } from 'lib/gameJunk';
-import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
-import type { MapDef, PropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_ENCOUNTER } from 'lib/mapLoader';
-import { unitToVolume } from 'lib/tacticalWorld';
+// Replace with data-driven encounter definitions when real safehouse specifications land.
+import type { EncounterContext, EncounterDef } from 'lib/encounter.ts';
+import type { PlannedAction } from 'lib/encounter.ts';
+import { metersPerAp, resolveClampedMove } from 'lib/maneuver.ts';
+import type { MapDef, PropCatalog } from 'lib/map.ts';
+import type { SafehouseState } from 'lib/safehouse.ts';
+import { ENV_OWNER_ID, type PlayerId, type UnitState } from 'lib/unit.ts';
+const DEFAULT_SANDBOX_ENCOUNTER = 'clearing-ambush';
+import { unitToVolume } from 'lib/tacticalWorld.ts';
+import { planAlertedPodActions } from './actor.ts';
 import { planPatrolTurn } from './patrol.ts';
-import type { EncounterResolver, InterruptPayload, MissionSession, ShardConfig } from './shardServer.ts';
+import type { EncounterResolver, EncounterSession, InterruptPayload, ShardConfig } from './shardServer.ts';
 
 export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterContext): UnitState[] {
   const anchor = encounter?.deployAnchor() ?? { x: 0, y: 0, z: 0 };
@@ -24,9 +26,11 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
       ownerId,
       position: { x: baseX - 3.6, y: 0, z: baseZ - 1.4 },
       facing: Math.PI / 2,
+      hp: 10,
+      maxHp: 10,
       ap: 6,
       maxAp: 6,
-      moveRate: 5,
+      moveRate: 3,
       appearance: { archetype: 'human-female', outfit: 'base' },
     },
     {
@@ -35,9 +39,11 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
       ownerId,
       position: { x: baseX - 2.8, y: 0, z: baseZ + 0.1 },
       facing: Math.PI / 2,
+      hp: 10,
+      maxHp: 10,
       ap: 5,
       maxAp: 5,
-      moveRate: 5.4,
+      moveRate: 3,
       appearance: { archetype: 'human-male', outfit: 'base' },
     },
     {
@@ -46,9 +52,11 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
       ownerId,
       position: { x: baseX - 4.1, y: 0, z: baseZ + 1.5 },
       facing: Math.PI / 2,
+      hp: 12,
+      maxHp: 12,
       ap: 4,
       maxAp: 4,
-      moveRate: 4.5,
+      moveRate: 3,
       appearance: { archetype: 'human-male', outfit: 'base' },
     },
   ];
@@ -57,6 +65,8 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
     pod.units.map(spawn => ({
       ...spawn,
       ownerId: ENV_OWNER_ID,
+      hp: spawn.hp ?? 8,
+      maxHp: spawn.maxHp ?? spawn.hp ?? 8,
       position: { ...spawn.position },
     }))
   );
@@ -64,20 +74,19 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
   return [...playerUnits, ...envUnits];
 }
 
-export function planSandboxEnvTurn(session: MissionSession): PlannedAction[] {
-  const hasPatrol = session.encounter?.def.pods.some(
-    p => p.waypointGraph && Object.keys(p.waypointGraph.nodes).length > 0,
-  );
-  if (hasPatrol) {
-    return planPatrolTurn(session);
-  }
+export function planSandboxEnvTurn(session: EncounterSession): PlannedAction[] {
   const actions: PlannedAction[] = [];
+  if (session.pods && session.pods.size > 0) {
+    actions.push(...planAlertedPodActions(session));
+    actions.push(...planPatrolTurn(session));
+    return actions;
+  }
   const { world } = session;
   const volumes = session.state.units.map(unitToVolume);
 
   for (const unit of session.state.units) {
     if (unit.ownerId !== ENV_OWNER_ID || unit.ap <= 0) continue;
-    const maxDist = Math.min(unit.ap * metersPerAp(unit, 'walk'), 8);
+    const maxDist = Math.min(unit.ap * metersPerAp(unit, 'sneak'), 8);
     const minDist = Math.min(2, maxDist * 0.5);
 
     for (let attempt = 0; attempt < 16; attempt++) {
@@ -92,7 +101,7 @@ export function planSandboxEnvTurn(session: MissionSession): PlannedAction[] {
       }
       const g = world?.sampleGround(x, z, unit.position.y);
       const target = { x, y: g?.y ?? unit.position.y, z };
-      const move = resolveClampedMove(unit, unit.position, target, unit.ap, 'walk', world, volumes);
+      const move = resolveClampedMove(unit, unit.position, target, unit.ap, 'sneak', world, volumes);
       if (move && move.length >= 1.0) {
         actions.push({ unitId: unit.id, kind: 'move', to: move.to });
         break;
@@ -104,13 +113,13 @@ export function planSandboxEnvTurn(session: MissionSession): PlannedAction[] {
 
 export function createSandboxSafehouse(): SafehouseState {
   return {
-    jobs: [{ id: 'job-convoy', contactId: 'peasant-guild', title: "Hijack the Duke's Convoy" }],
+    encounters: [{ id: 'job-convoy', contactId: 'peasant-guild', title: "Hijack the Duke's Convoy" }],
     reputation: { 'peasant-guild': 0 },
   };
 }
 
 export function evaluateSandboxInterrupt(
-  _session: MissionSession,
+  _session: EncounterSession,
   unit: UnitState,
   action: PlannedAction,
 ): InterruptPayload | undefined {
@@ -129,17 +138,21 @@ export function createSandboxConfig(
     encounterId: string,
   ) => Promise<{ encounter: EncounterDef; map: MapDef; catalog: PropCatalog }>,
 ): ShardConfig {
-  const resolveEncounter: EncounterResolver = async jobId => {
-    const encounterId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_ENCOUNTER;
-    return loadEncounter(encounterId);
+  const resolveEncounter: EncounterResolver = async encounterId => {
+    const resolvedEncounterId = encounterId && encounterId !== 'job-convoy'
+      ? encounterId
+      : DEFAULT_SANDBOX_ENCOUNTER;
+    return loadEncounter(resolvedEncounterId);
   };
 
   return {
     resolveEncounter,
     evaluateOutcome(session) {
-      if (session.encounter?.def.missionType === 'assault') {
-        const remaining = session.state.units.some(u => u.ownerId === ENV_OWNER_ID);
-        return remaining ? undefined : 'victory';
+      if (session.encounter?.def.encounterType === 'assault') {
+        const hasPlayers = session.state.units.some(u => u.ownerId !== ENV_OWNER_ID);
+        if (!hasPlayers) return 'defeat';
+        const hasEnemies = session.state.units.some(u => u.ownerId === ENV_OWNER_ID);
+        return hasEnemies ? undefined : 'victory';
       }
       return undefined;
     },

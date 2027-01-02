@@ -1,10 +1,42 @@
-import type { UnitAppearance } from './gameJunk.ts';
 import { pointInZone } from './geometry.ts';
 import type { MapDef, PropInstance } from './map.ts';
 import { dist3, type Vec3 } from './math.ts';
+import type { UnitAppearance, UnitId, UnitState } from './unit.ts';
 import type { TacticalWorld } from './world.ts';
 
-export type MissionType = 'assault';
+export type EncounterId = string;
+export type EncounterPhase = 'planning' | 'playback' | 'interrupt' | 'complete';
+export type TurnOwner = 'player' | 'env';
+export type MovePace = 'sneak' | 'sprint';
+export type EncounterType = 'assault';
+
+export type PlannedAction =
+  | { unitId: UnitId; kind: 'move'; to: Vec3; pace?: MovePace }
+  | {
+    unitId: UnitId;
+    kind: 'ability';
+    abilityId: string;
+    target?: Vec3;
+    targetUnitId?: UnitId;
+  };
+
+export interface EncounterState {
+  id: EncounterId;
+  encounterId?: string;
+  mapId?: string;
+  round: number;
+  phase: EncounterPhase;
+  outcome?: EncounterOutcome;
+  turn: TurnOwner;
+  units: UnitState[];
+  plan: PlannedAction[];
+  activeInterrupt?: {
+    promptId: string;
+    unitId: UnitId;
+    reason: string;
+    bonusAp: number;
+  };
+}
 
 export type ZoneKind = 'deploy' | 'extract' | 'restricted' | 'shadow' | 'light' | 'trigger';
 
@@ -38,6 +70,8 @@ export interface EncounterSpawn {
   position: Vec3;
   // Yaw in radians (+Z forward = 0).
   facing?: number;
+  hp?: number;
+  maxHp?: number;
   ap: number;
   maxAp: number;
   moveRate: number;
@@ -70,7 +104,7 @@ export type EncounterOutcome = 'victory' | 'defeat' | undefined;
 export interface EncounterDef {
   id: string;
   mapId: string;
-  missionType: MissionType;
+  encounterType: EncounterType;
   title?: string;
   contactId?: string;
   // Additional props layered onto the base map for this encounter (barricades, crates, objective objects).
@@ -181,7 +215,7 @@ export function parseEncounterDef(raw: unknown): EncounterDef {
   return {
     id: e.id,
     mapId: e.mapId,
-    missionType: e.missionType ?? 'assault',
+    encounterType: e.encounterType ?? 'assault',
     ...(e.title ? { title: e.title } : {}),
     ...(e.contactId ? { contactId: e.contactId } : {}),
     ...(Array.isArray(e.props) && e.props.length > 0 ? { props: e.props } : {}),

@@ -1,5 +1,8 @@
-import type { MissionState, PlannedAction, PlayerId, SafehouseState, TavernPosting } from 'lib/gameJunk';
-import type { ClientMessage, SafehouseCommand, ShardMessage, TavernCommand } from 'lib/protocol';
+import type { EncounterState, PlannedAction } from 'lib/encounter.ts';
+import type { ClientMessage, ShardMessage } from 'lib/protocol.ts';
+import type { SafehouseCommand, SafehouseState } from 'lib/safehouse.ts';
+import type { EncounterPosting, TavernCommand } from 'lib/tavern.ts';
+import type { PlayerId } from 'lib/unit.ts';
 import type { PlaybackHost } from './playback.ts';
 
 export interface ShardLink {
@@ -27,9 +30,9 @@ export function createWorkerShardLink(workerUrl: string): ShardLink {
 
 export interface PlayerSnapshot {
   playerId?: PlayerId;
-  mission?: MissionState;
+  encounter?: EncounterState;
   safehouse?: SafehouseState;
-  postings: TavernPosting[];
+  postings: EncounterPosting[];
 }
 
 type PlayerListener = (snapshot: PlayerSnapshot, event: string) => void;
@@ -60,51 +63,58 @@ export class Player {
     return this.state;
   }
 
-  startMission(jobId?: string): void {
-    this.link.send({ type: 'mission.start', jobId });
+  startEncounter(encounterId?: string): void {
+    this.link.send({ type: 'encounter.start', encounterId });
   }
 
   queueAction(action: PlannedAction, commit = false): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
-    this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan: [...mission.plan, action] });
-    if (commit) this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
+    const encounter = this.state.encounter;
+    if (!encounter || encounter.phase !== 'planning' || encounter.turn !== 'player') return;
+    this.link.send({
+      type: 'encounter.updatePlan',
+      encounterId: encounter.id,
+      plan: [...encounter.plan, action],
+    });
+    if (commit) this.link.send({ type: 'encounter.commitPlan', encounterId: encounter.id });
   }
 
   setPlan(plan: PlannedAction[], commit = false): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
-    this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan });
-    if (commit) this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
+    const encounter = this.state.encounter;
+    if (!encounter || encounter.phase !== 'planning' || encounter.turn !== 'player') return;
+    this.link.send({ type: 'encounter.updatePlan', encounterId: encounter.id, plan });
+    if (commit) this.link.send({ type: 'encounter.commitPlan', encounterId: encounter.id });
   }
 
   clearPlan(): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
-    this.link.send({ type: 'mission.updatePlan', missionId: mission.id, plan: [] });
+    const encounter = this.state.encounter;
+    if (!encounter || encounter.phase !== 'planning' || encounter.turn !== 'player') return;
+    this.link.send({ type: 'encounter.updatePlan', encounterId: encounter.id, plan: [] });
   }
 
   commitPlan(): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player' || mission.plan.length === 0) {
+    const encounter = this.state.encounter;
+    if (
+      !encounter || encounter.phase !== 'planning' || encounter.turn !== 'player'
+      || encounter.plan.length === 0
+    ) {
       return;
     }
-    this.link.send({ type: 'mission.commitPlan', missionId: mission.id });
+    this.link.send({ type: 'encounter.commitPlan', encounterId: encounter.id });
   }
 
   endTurn(): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'planning' || mission.turn !== 'player') return;
-    this.link.send({ type: 'mission.endTurn', missionId: mission.id });
+    const encounter = this.state.encounter;
+    if (!encounter || encounter.phase !== 'planning' || encounter.turn !== 'player') return;
+    this.link.send({ type: 'encounter.endTurn', encounterId: encounter.id });
   }
 
   resolveInterrupt(actions: PlannedAction[]): void {
-    const mission = this.state.mission;
-    if (!mission || mission.phase !== 'interrupt' || !mission.activeInterrupt) return;
+    const encounter = this.state.encounter;
+    if (!encounter || encounter.phase !== 'interrupt' || !encounter.activeInterrupt) return;
     this.link.send({
-      type: 'mission.resolveInterrupt',
-      missionId: mission.id,
-      promptId: mission.activeInterrupt.promptId,
+      type: 'encounter.resolveInterrupt',
+      encounterId: encounter.id,
+      promptId: encounter.activeInterrupt.promptId,
       actions,
     });
   }
@@ -131,29 +141,33 @@ export class Player {
         this.sendTavern({ kind: 'listPostings' });
         break;
 
-      case 'mission.state':
+      case 'encounter.state':
         this.playback.syncUnits(msg.state.units);
         this.emit(
-          { mission: msg.state },
-          `Mission ${msg.state.id}: ${msg.state.phase} (${msg.state.plan.length} queued)`,
+          { encounter: msg.state },
+          `Encounter ${msg.state.id}: ${msg.state.phase} (${msg.state.plan.length} queued)`,
         );
         break;
 
-      case 'mission.playback': {
-        const current = this.state.mission;
+      case 'encounter.playback': {
+        const current = this.state.encounter;
         if (current) {
           this.emit(
-            { mission: { ...current, phase: 'playback', turn: msg.turn ?? current.turn, plan: [] } },
+            { encounter: { ...current, phase: 'playback', turn: msg.turn ?? current.turn, plan: [] } },
             `Playing ${msg.steps.length} step(s)`,
           );
         }
         this.playback
-          .play(msg.steps, step => this.emit({}, `Step: ${step.kind} (${step.unitId})`))
+          .play(
+            msg.steps,
+            step => this.emit({}, `Step: ${step.kind} (${step.unitId})`),
+            msg.turn ?? current?.turn,
+          )
           .then(completed => {
             if (!completed) return;
             this.playback.syncUnits(msg.state.units);
             this.emit(
-              { mission: msg.state },
+              { encounter: msg.state },
               msg.state.phase === 'interrupt'
                 ? `Interrupt: ${msg.state.activeInterrupt?.reason ?? 'action required'}`
                 : `Playback complete → ${msg.state.phase}`,
@@ -163,7 +177,7 @@ export class Player {
       }
 
       case 'safehouse.state':
-        this.emit({ safehouse: msg.state }, `Safehouse loaded (${msg.state.jobs.length} job)`);
+        this.emit({ safehouse: msg.state }, `Safehouse loaded (${msg.state.encounters.length} encounter)`);
         break;
 
       case 'tavern.postings':

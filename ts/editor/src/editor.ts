@@ -1,5 +1,5 @@
 import '@babylonjs/core/Culling/ray';
-import { initManifest, refreshManifest } from 'lib/asset';
+import { initManifest, refreshManifest } from 'lib/asset.ts';
 import { createEncounterMode } from './encounter/encounterMode.ts';
 import { createMapEditorMode } from './map/mapMode.ts';
 import type { EditorMode, EditorModeInstance, EditorShellContext } from './mode.ts';

@@ -1,6 +1,6 @@
-import { loadAppearanceCatalog } from 'client/appearance';
-import { fetchAssetJson } from 'lib/asset';
-import type { UnitAppearance } from 'lib/gameJunk';
+import { loadAppearanceCatalog } from 'client/appearance.ts';
+import { fetchAssetJson } from 'lib/asset.ts';
+import type { UnitAppearance } from 'lib/unit.ts';
 
 export type Appearances = Record<string, UnitAppearance>;
 export const appearancesPath = 'catalogs/appearances.json';

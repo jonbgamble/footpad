@@ -1,14 +1,16 @@
-import { jsUrl } from 'lib/asset';
-import { applyEncounterToMap } from 'lib/encounter';
-import type { MapDef, PropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_ENCOUNTER, loadEncounterBundle } from 'lib/mapLoader';
-import { createTacticalWorld } from 'lib/tacticalWorld';
-import type { TacticalWorld } from 'lib/world';
+import { jsUrl } from 'lib/asset.ts';
+import { applyEncounterToMap } from 'lib/encounter.ts';
+import type { MapDef, PropCatalog } from 'lib/map.ts';
+import { loadEncounterBundle } from 'lib/mapLoader.ts';
+import { createTacticalWorld } from 'lib/tacticalWorld.ts';
+import type { TacticalWorld } from 'lib/world.ts';
 import { createAppearanceActorFactory, loadAppearanceCatalog } from './appearance.ts';
+import { isEditableTarget } from './camera.ts';
 import { Planner } from './planner.ts';
 import { Playback, type UnitActorFactory } from './playback.ts';
 import { createWorkerShardLink, Player, type ShardLink } from './player.ts';
 import { mountTacticalHud, type TacticalHud } from './tacticalHud.ts';
+import { VisionOverlay } from './visionOverlay.ts';
 
 export interface ClientOptions {
   initialEncounterId?: string;
@@ -23,10 +25,11 @@ export interface ClientApp {
   readonly playback: Playback;
   readonly player: Player;
   readonly planner: Planner;
+  readonly visionOverlay: VisionOverlay;
   readonly hud: TacticalHud;
   readonly activeEncounterId: string | undefined;
   readonly activeMapId: string | undefined;
-  startMission(encounterId?: string): void;
+  startEncounter(encounterId?: string): void;
   dispose(): void;
 }
 
@@ -52,6 +55,29 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
   const link = options.link ?? createWorkerShardLink(jsUrl('shard.worker'));
   const player = new Player(link, playback);
   const planner = new Planner(player, playback);
+  const visionOverlay = new VisionOverlay(playback.scene, id => playback.getActorRoot(id));
+
+  // Assistive overlay toggle: hold Shift (desktop) or lock CapsLock to show sight cones.
+  const assistAbort = new AbortController();
+  let shiftHeld = false;
+  let capsLockOn = false;
+  const syncAssistVisible = () => visionOverlay.setVisible(shiftHeld || capsLockOn);
+  const onAssistKey = (ev: KeyboardEvent) => {
+    if (isEditableTarget(ev.target)) return;
+    shiftHeld = ev.shiftKey;
+    capsLockOn = ev.getModifierState('CapsLock');
+    syncAssistVisible();
+  };
+  window.addEventListener('keydown', onAssistKey, { signal: assistAbort.signal });
+  window.addEventListener('keyup', onAssistKey, { signal: assistAbort.signal });
+  window.addEventListener(
+    'blur',
+    () => {
+      shiftHeld = false;
+      syncAssistVisible();
+    },
+    { signal: assistAbort.signal },
+  );
 
   let activeWorld: TacticalWorld | undefined;
   let loadedEncounterId: string | undefined;
@@ -78,6 +104,7 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
         loadingEncounterId = undefined;
         activeWorld = createTacticalWorld(merged, catalog);
         playback.loadMap(merged, catalog, activeWorld);
+        visionOverlay.sync(player.snapshot.encounter?.units ?? [], activeWorld);
         planner.setWorld(activeWorld);
         options.onWorldLoaded?.(activeWorld, catalog, merged, encounter.id);
         hud.refresh();
@@ -91,18 +118,22 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
   };
 
   const unsubMapSync = player.subscribe(snap => {
-    if (snap.mission?.encounterId) ensureEncounterLoaded(snap.mission.encounterId);
+    if (snap.encounter?.encounterId) ensureEncounterLoaded(snap.encounter.encounterId);
+    if (snap.encounter && activeWorld) visionOverlay.sync(snap.encounter.units, activeWorld);
   });
 
-  const initialEncounter = options.initialEncounterId ?? DEFAULT_SANDBOX_ENCOUNTER;
-  ensureEncounterLoaded(initialEncounter);
-  player.startMission(initialEncounter);
+  const initialEncounter = options.initialEncounterId;
+  if (initialEncounter) {
+    ensureEncounterLoaded(initialEncounter);
+    player.startEncounter(initialEncounter);
+  }
 
   return {
     root,
     canvas,
     playback,
     player,
+    visionOverlay,
     planner,
     hud,
     get activeEncounterId() {
@@ -111,16 +142,19 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
     get activeMapId() {
       return loadedMapId;
     },
-    startMission(encounterId = loadedEncounterId ?? DEFAULT_SANDBOX_ENCOUNTER) {
+    startEncounter(encounterId = loadedEncounterId) {
+      if (!encounterId) return;
       ensureEncounterLoaded(encounterId);
-      player.startMission(encounterId);
+      player.startEncounter(encounterId);
     },
     dispose() {
       disposed = true;
+      assistAbort.abort();
       unsubMapSync();
       unsubHud();
       unsubPlanner();
       hud.dispose();
+      visionOverlay.dispose();
       planner.dispose();
       player.dispose();
       root.remove();

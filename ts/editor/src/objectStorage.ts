@@ -1,7 +1,7 @@
 /** promisify [indexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
  * ### basic usage:
  * ```ts
- *   import { objectStorage } from 'client/objectStorage';
+ *   import { objectStorage } from './objectStorage.ts';
  *
  *   const store = await objectStorage<number>({ store: 'store' });
  *   const value = await store.get('someKey') ?? 10;
@@ -9,7 +9,7 @@
  * ```
  * ### cursors/indices:
  * ```ts
- *   import { objectStorage, range } from 'client/objectStorage';
+ *   import { objectStorage, range } from './objectStorage.ts';
  *
  *   const store = await objectStorage<MyObj>({
  *     store: 'store',
@@ -30,7 +30,7 @@
  * ```
  * ### upgrade/migration:
  * ```ts
- *   import { objectStorage } from 'client/objectStorage';
+ *   import { objectStorage } from './objectStorage.ts';
  *
  *   const upgradedStore = await objectStorage<MyObj>({
  *     store: 'upgradedStore',

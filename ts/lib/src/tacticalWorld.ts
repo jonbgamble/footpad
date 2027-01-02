@@ -1,4 +1,3 @@
-import type { UnitId, UnitState } from './gameJunk.ts';
 import { type CompiledCollider, compileProp, cylinderIntersectsCollider, EPS, raycastCollider,
   raycastCylinder, rayIntersectsAabb } from './geometry.ts';
 import { type MapDef, type MapDynamicState, type PropCatalog, type PropInstance,
@@ -6,6 +5,7 @@ import { type MapDef, type MapDynamicState, type PropCatalog, type PropInstance,
 import type { Vec3 } from './math.ts';
 import { findPathOnWorld, STEP_HEIGHT } from './pathfind.ts';
 import { raycastTerrain, sampleTerrain, TERRAIN_LAYERS } from './terrain.ts';
+import type { UnitId, UnitState } from './unit.ts';
 import type { GroundSample, LosResult, PathOptions, PathResult, RaycastHit, TacticalWorld,
   UnitVolume } from './world.ts';
 

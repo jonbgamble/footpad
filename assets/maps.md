@@ -37,11 +37,11 @@ Pathfinding and movement validation live behind `TacticalWorld.findPath` and `ca
 
 The schema and query API support 3D elevation from day one so multi-story interiors, bridges, and planks can be added incrementally without rewriting callers:
 
-- **Base terrain** is either a flat plane or a 2D heightfield (`Float32Array` / quantized `Int16` on the wire) with bilinear height and normal sampling.
+- **Base terrain** is a 2D heightfield (`Float32Array` / quantized `Int16` on the wire) with bilinear height and normal sampling.
 - **Elevated walkways, planks, and upper floors** are ordinary prop colliders with `WALKABLE` (plus `LOS` / `PROJECTILE` as appropriate—standing on a plank naturally blocks LOS from guards below).
 - **`sampleGround(x, z, yHint)`** returns the highest walkable surface at or below `yHint + stepHeight`, cleanly disambiguating stacked floors.
 - **Phased rollout:**
-  1. _Phase 1 (implemented):_ Flat/heightfield terrain, 3D raycasts and LOS, and single-layer continuous A\* + string-pulling pathfinding.
+  1. _Phase 1 (implemented):_ heightfield terrain, 3D raycasts and LOS, and single-layer continuous A\* + string-pulling pathfinding.
   2. _Phase 2:_ Upgrade `findPath` internals to a multi-layer navmesh / layered waypoint graph for stairs, ladders, and overlapping decks—no changes to `MapDef`, `TacticalWorld`, `ts/shard`, or `ts/client`.
 
 ### 4. Spatial Indexing & Dynamic Obstacles

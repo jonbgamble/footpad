@@ -4,10 +4,10 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import { createBoardScene, isEditableTarget } from 'client/camera';
-import { MapRenderer } from 'client/mapRenderer';
-import { parseMapDef, parsePropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
+import { createBoardScene, isEditableTarget } from 'client/camera.ts';
+import { MapRenderer } from 'client/mapRenderer.ts';
+import { parseMapDef, parsePropCatalog } from 'lib/map.ts';
+import { loadMapBundle } from 'lib/mapLoader.ts';
 import { bindEditorCamera } from '../cameraStore.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
@@ -75,7 +75,7 @@ export function createMapEditorMode(): EditorMode {
 
       let initial: Awaited<ReturnType<typeof loadMapBundle>>;
       try {
-        initial = await loadMapBundle(DEFAULT_SANDBOX_MAP);
+        initial = await loadMapBundle('clearing');
       } catch {
         initial = { map: createBlankMap('untitled', 40, 40, 2), catalog: {} };
       }

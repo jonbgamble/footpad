@@ -27,9 +27,7 @@
       "yay": "anim/unit.humanoid-yay.anim.glb",
       "suspicious": "anim/unit.humanoid-suspicious.anim.glb"
     },
-    "sockets": {
-      "helm": { "bone": "mixamorig:Head" }
-    },
+    "sockets": { "helm": { "bone": "mixamorig:Head" } },
     "springColliders": [
       { "bone": "mixamorig:Neck", "radius": 0.07 },
       { "bone": "mixamorig:Spine2", "radius": 0.10 },
@@ -66,9 +64,7 @@
       "yay": "anim/unit.humanoid-yay.anim.glb",
       "suspicious": "anim/unit.humanoid-suspicious.anim.glb"
     },
-    "sockets": {
-      "helm": { "bone": "mixamorig:Head" }
-    },
+    "sockets": { "helm": { "bone": "mixamorig:Head" } },
     "springColliders": [
       { "bone": "mixamorig:Neck", "radius": 0.07 },
       { "bone": "mixamorig:Spine2", "radius": 0.10 },
@@ -90,8 +86,6 @@
       "run": "anim/unit.humanoid-run.anim.glb",
       "sneak-fast": "anim/unit.humanoid-sneak-fast.anim.glb"
     },
-    "sockets": {
-      "helm": { "bone": "mixamorig:Head" }
-    }
+    "sockets": { "helm": { "bone": "mixamorig:Head" } }
   }
 }

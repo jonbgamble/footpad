@@ -1,4 +1,4 @@
-import type { PropInstance } from 'lib/map';
+import type { PropInstance } from 'lib/map.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 import type { MapSnapshot, MapStore } from './mapStore.ts';
 import type { MapToolId, SculptBrushOp } from './mapTools.ts';

@@ -4,6 +4,7 @@ export interface AbilityDef {
   id: string;
   apCost: number;
   range?: number;
+  damage?: number;
   requiresTarget?: boolean;
 }
 
@@ -11,7 +12,7 @@ export const ATTACK_ABILITY_ID = 'attack';
 
 // Minimal built-in ability table until data-driven class/item ability catalogs land.
 export const DEFAULT_ABILITIES: Readonly<Record<string, AbilityDef>> = {
-  [ATTACK_ABILITY_ID]: { id: ATTACK_ABILITY_ID, apCost: 2, range: 2.5, requiresTarget: true },
+  [ATTACK_ABILITY_ID]: { id: ATTACK_ABILITY_ID, apCost: 2, range: 2.5, damage: 4, requiresTarget: true },
 };
 
 const FALLBACK_ABILITY_COST = 1;

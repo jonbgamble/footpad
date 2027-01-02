@@ -1,5 +1,5 @@
-import type { EncounterDef } from 'lib/encounter';
-import type { MapDef } from 'lib/map';
+import type { EncounterDef } from 'lib/encounter.ts';
+import type { MapDef } from 'lib/map.ts';
 
 export async function pickJsonFile(): Promise<{ name: string; data: unknown } | undefined> {
   return new Promise((resolve, reject) => {

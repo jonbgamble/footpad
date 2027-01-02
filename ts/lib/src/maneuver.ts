@@ -1,19 +1,19 @@
 import { getAbilityDef } from './ability.ts';
-import type { MovePace, PlannedAction, PlayerId, UnitId, UnitState } from './gameJunk.ts';
+import type { MovePace, PlannedAction } from './encounter.ts';
 import { dist3, type Vec3 } from './math.ts';
 import { type ClampedPath, findClampedPath } from './pathfind.ts';
 import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from './tacticalWorld.ts';
+import type { PlayerId, UnitId, UnitState } from './unit.ts';
 import type { TacticalWorld, UnitVolume } from './world.ts';
 
 export const DEFAULT_MOVE_RATE = 5;
 
 export const PACE_DISTANCE_MULT: Record<MovePace, number> = {
-  sneak: 0.65,
-  walk: 1.0,
+  sneak: 1.0,
   sprint: 1.45,
 };
 
-export function metersPerAp(unit: Pick<UnitState, 'moveRate'>, pace: MovePace = 'walk'): number {
+export function metersPerAp(unit: Pick<UnitState, 'moveRate'>, pace: MovePace = 'sneak'): number {
   const base = unit.moveRate > 0 ? unit.moveRate : DEFAULT_MOVE_RATE;
   return base * PACE_DISTANCE_MULT[pace];
 }
@@ -21,7 +21,7 @@ export function metersPerAp(unit: Pick<UnitState, 'moveRate'>, pace: MovePace = 
 export function moveApCost(
   distance: number,
   unit: Pick<UnitState, 'moveRate'>,
-  pace: MovePace = 'walk',
+  pace: MovePace = 'sneak',
 ): number {
   if (distance <= 0.05) return 0;
   return Math.max(1, Math.ceil((distance - 1e-3) / metersPerAp(unit, pace)));
@@ -143,7 +143,7 @@ export function simulateManeuver(
     }
 
     if (action.kind === 'move') {
-      const pace: MovePace = action.pace ?? 'walk';
+      const pace: MovePace = action.pace ?? 'sneak';
       const maxDist = sim.ap * metersPerAp(sim.unit, pace);
       const volumes = currentVolumes();
 

@@ -1,4 +1,4 @@
-import type { UnitAppearance } from 'lib/gameJunk';
+import type { UnitAppearance } from 'lib/unit.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 import { appearancesPath, loadAppearances, saveAppearances } from './appearances.ts';

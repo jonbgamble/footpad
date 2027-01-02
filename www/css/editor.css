@@ -407,6 +407,20 @@ body[data-mode='units'] #sidebar-right > output:empty {
   gap: 6px;
 }
 
+.field.range {
+  grid-template-columns: 52px minmax(0, 1fr) 42px;
+}
+
+.field.range > input[type='range'] {
+  padding: 0;
+  accent-color: #6ee7ff;
+}
+
+.field.range > .meta {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .field > span {
   color: #94a3b8;
   font-size: 11px;

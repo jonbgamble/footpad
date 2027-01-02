@@ -1,13 +1,13 @@
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
-import { createBoardScene } from 'client/camera';
-import { MapRenderer } from 'client/mapRenderer';
-import { applyEncounterToMap, type EncounterDef, type EncounterPod, type EncounterSpawn,
-  type MissionType, parseEncounterDef, validateEncounterDef, type WaypointGraph } from 'lib/encounter';
-import type { MapDef, PropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_ENCOUNTER, DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
-import type { Vec3 } from 'lib/math';
-import { createTacticalWorld } from 'lib/tacticalWorld';
-import type { TacticalWorld } from 'lib/world';
+import { createBoardScene } from 'client/camera.ts';
+import { MapRenderer } from 'client/mapRenderer.ts';
+import { applyEncounterToMap, type EncounterDef, type EncounterPod, type EncounterSpawn, type EncounterType,
+  parseEncounterDef, validateEncounterDef, type WaypointGraph } from 'lib/encounter.ts';
+import type { MapDef, PropCatalog } from 'lib/map.ts';
+import { loadMapBundle } from 'lib/mapLoader.ts';
+import type { Vec3 } from 'lib/math.ts';
+import { createTacticalWorld } from 'lib/tacticalWorld.ts';
+import type { TacticalWorld } from 'lib/world.ts';
 import { bindEditorCamera } from '../cameraStore.ts';
 import { fetchServerEncounterList, fetchServerMapList, saveEncounterToServer,
   saveJsonFile } from '../map/fileIo.ts';
@@ -18,13 +18,13 @@ import { EncounterOverlay, type EncounterSelection } from './encounterOverlay.ts
 
 type EncounterTool = 'select' | 'deploy' | 'spawn' | 'node' | 'edge' | 'prop';
 
-const MISSION_TYPES: readonly MissionType[] = ['assault'];
+const ENCOUNTER_TYPES: readonly EncounterType[] = ['assault'];
 
 function createBlankEncounter(mapId: string): EncounterDef {
   return {
     id: `enc-${mapId}`,
     mapId,
-    missionType: 'assault',
+    encounterType: 'assault',
     zones: [],
     pods: [],
     objectives: [{ id: 'obj-clear', kind: 'defeat' }],
@@ -58,7 +58,7 @@ export function createEncounterMode(): EditorMode {
       canvas.className = 'editor-viewport';
       ctx.stage.append(canvas);
 
-      let enc: EncounterDef = createBlankEncounter(DEFAULT_SANDBOX_MAP);
+      let enc: EncounterDef = createBlankEncounter('clearing');
       let baseMap: MapDef | undefined;
       let catalog: PropCatalog = {};
       let activeTool: EncounterTool = 'select';
@@ -85,7 +85,7 @@ export function createEncounterMode(): EditorMode {
         pod: EncounterPod,
       ): WaypointGraph => (pod.waypointGraph ??= { nodes: {}, edges: [] });
 
-      // Topbar controls: encounter selector, map selector, mission type, new/save
+      // Topbar controls: encounter selector, map selector, encounter type, new/save
       const encSelect = document.createElement('select');
       encSelect.setAttribute('aria-label', 'Encounter');
       const encStepper = wrapSelectStepper(encSelect);
@@ -108,9 +108,9 @@ export function createEncounterMode(): EditorMode {
       mapStepper.sync();
 
       const typeSelect = document.createElement('select');
-      typeSelect.setAttribute('aria-label', 'Mission type');
-      for (const t of MISSION_TYPES) typeSelect.add(new Option(t, t));
-      typeSelect.value = enc.missionType;
+      typeSelect.setAttribute('aria-label', 'Encounter type');
+      for (const t of ENCOUNTER_TYPES) typeSelect.add(new Option(t, t));
+      typeSelect.value = enc.encounterType;
 
       const mkBtn = (label: string, onClick: () => void) => {
         const b = document.createElement('button');
@@ -136,7 +136,7 @@ export function createEncounterMode(): EditorMode {
       };
 
       const btnNew = mkBtn('New', () => {
-        enc = createBlankEncounter(mapSelect.value || DEFAULT_SANDBOX_MAP);
+        enc = createBlankEncounter(mapSelect.value || 'clearing');
         enc.id = nextId('enc-', [...encSelect.options].map(o => o.value));
         dirty = true;
         selection = undefined;
@@ -197,7 +197,7 @@ export function createEncounterMode(): EditorMode {
         addMapOpt(enc.mapId);
         mapSelect.value = enc.mapId;
         mapStepper.sync();
-        typeSelect.value = enc.missionType;
+        typeSelect.value = enc.encounterType;
         selection = undefined;
         activePodId = enc.pods[0]?.id;
         pendingEdgeFrom = undefined;
@@ -309,8 +309,12 @@ export function createEncounterMode(): EditorMode {
         const edges = g ? g.edges.length : 0;
         const podTag = pod ? ` · ${pod.id}: ${nodes}n/${edges}e` : '';
         const issues = validateEncounterDef(enc);
-        const issueTag = issues.length > 0 ? ` · ${issues.length} issue${issues.length === 1 ? '' : 's'}` : '';
-        ctx.docStatus.textContent = `${enc.id}${dirty ? ' *' : ''} · ${enc.missionType} · ${enc.pods.length} pods${podTag}${issueTag}`;
+        const issueTag = issues.length > 0
+          ? ` · ${issues.length} issue${issues.length === 1 ? '' : 's'}`
+          : '';
+        ctx.docStatus.textContent = `${enc.id}${
+          dirty ? ' *' : ''
+        } · ${enc.encounterType} · ${enc.pods.length} pods${podTag}${issueTag}`;
         ctx.docStatus.className = dirty ? 'dirty' : '';
       };
 
@@ -821,7 +825,7 @@ export function createEncounterMode(): EditorMode {
         }
       });
       typeSelect.addEventListener('change', () => {
-        enc.missionType = typeSelect.value as MissionType;
+        enc.encounterType = typeSelect.value as EncounterType;
         dirty = true;
         syncStatus();
       });
@@ -839,8 +843,8 @@ export function createEncounterMode(): EditorMode {
         encStepper.sync();
       }
 
-      const initialEncId = encList?.includes(DEFAULT_SANDBOX_ENCOUNTER)
-        ? DEFAULT_SANDBOX_ENCOUNTER
+      const initialEncId = encList?.includes('clearing-ambush')
+        ? 'clearing-ambush'
         : encList?.[0];
 
       try {

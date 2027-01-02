@@ -30,6 +30,7 @@ All `ts/build` output is teed in plain text to `ts/.build/build/dev.log`. Only a
 - **`nodejs`** (Node-only) — Process wrappers packaged for Node rather than the DOM (`nodejs.devServer.ts` now; future `nodejs.shardServer.ts` wrapping `shard`).
 
 **Conventions:**
+
 - Relative imports use explicit `.ts` extensions (enforced by `oxlint`; `tsc` rewrites them via `rewriteRelativeImportExtensions`).
 - Throwaway harnesses (`*.jig.ts`) may live in any package but must not be imported across package boundaries.
 

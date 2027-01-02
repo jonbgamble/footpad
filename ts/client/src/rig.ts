@@ -8,7 +8,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/loaders/glTF/2.0';
 import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF/glTFFileLoader';
-import { assetUrl } from 'lib/asset';
+import { assetUrl } from 'lib/asset.ts';
 import { createSpringBoneSolver, type SpringBoneConfig, type SpringBoneSolver } from './springBones.ts';
 
 const BLEND_SPEED = 0.15;
@@ -87,7 +87,8 @@ export interface RigInstance {
   setFaceSchedule(schedule: FaceSchedule | undefined): void;
   setSpringBones(config: SpringBoneConfig | undefined): void;
   resetSprings(): void;
-  play(clipName: string, loop?: boolean, startFrame?: number): boolean;
+  play(clipName: string, loop?: boolean, startFrame?: number, speedRatio?: number): boolean;
+  setSpeedRatio(speedRatio: number): void;
   pose(clipName: string, frame?: number): void;
   rest(): void;
   dispose(): void;
@@ -320,13 +321,16 @@ export class RigLibrary {
       resetSprings() {
         springSolver?.reset();
       },
-      play(clipName, loop = true, startFrame) {
+      play(clipName, loop = true, startFrame, speedRatio = 1) {
         const next = clips.get(clipName);
         if (!next) return false;
-        if (active === next && next.isPlaying && startFrame === undefined) return true;
+        if (active === next && next.isPlaying && startFrame === undefined) {
+          next.speedRatio = speedRatio;
+          return true;
+        }
         const snap = !active || startFrame !== undefined;
         active?.stop();
-        next.start(loop, 1, next.from, next.to, false);
+        next.start(loop, speedRatio, next.from, next.to, false);
         if (snap) {
           const frame = startFrame !== undefined
             ? Math.max(next.from, Math.min(next.to, startFrame))
@@ -337,6 +341,9 @@ export class RigLibrary {
         active = next;
         activeClipName = clipName;
         return true;
+      },
+      setSpeedRatio(speedRatio) {
+        if (active) active.speedRatio = speedRatio;
       },
       pose(clipName, frame) {
         const clip = clips.get(clipName);

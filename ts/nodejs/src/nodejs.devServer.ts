@@ -285,12 +285,18 @@ function createHandler(cfg: ServerConfig) {
 
     if (pathname === '/dev/appearances' && req.method === 'PUT') return saveAppearances(req, res);
     if (pathname === '/dev/maps' || pathname.startsWith('/dev/maps/')) {
-      if (await handleDevCollection('/dev/maps', cfg.mapsDir, 'maps', f => f === 'props.json', pathname, req, res)) {
+      if (
+        await handleDevCollection('/dev/maps', cfg.mapsDir, 'maps', f => f === 'props.json', pathname, req,
+          res)
+      ) {
         return;
       }
     }
     if (pathname === '/dev/encounters' || pathname.startsWith('/dev/encounters/')) {
-      if (await handleDevCollection('/dev/encounters', cfg.encountersDir, 'encounters', () => false, pathname, req, res)) {
+      if (
+        await handleDevCollection('/dev/encounters', cfg.encountersDir, 'encounters', () => false, pathname,
+          req, res)
+      ) {
         return;
       }
     }

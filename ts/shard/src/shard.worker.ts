@@ -1,7 +1,7 @@
-import { initManifest } from 'lib/asset';
-import { loadEncounterBundle } from 'lib/mapLoader';
-import type { ClientMessage, ShardMessage } from 'lib/protocol';
-import { createSandboxConfig } from './sandbox.jig.ts';
+import { initManifest } from 'lib/asset.ts';
+import { loadEncounterBundle } from 'lib/mapLoader.ts';
+import type { ClientMessage, ShardMessage } from 'lib/protocol.ts';
+import { createSandboxConfig } from './sandboxConfig.ts';
 import { ShardServer } from './shardServer.ts';
 
 interface WorkerScope {

@@ -9,12 +9,45 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Planner } from 'client/planner';
-import type { Playback } from 'client/playback';
-import type { Player } from 'client/player';
-import { type PropCatalog, TacticalLayer } from 'lib/map';
-import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from 'lib/tacticalWorld';
-import type { TacticalWorld, UnitVolume } from 'lib/world';
+import type { Planner } from 'client/planner.ts';
+import type { Playback } from 'client/playback.ts';
+import type { Player } from 'client/player.ts';
+import type { VisionOverlay } from 'client/visionOverlay.ts';
+import { type PropCatalog, TacticalLayer } from 'lib/map.ts';
+import { DEFAULT_UNIT_EYE_HEIGHT, DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS } from 'lib/tacticalWorld.ts';
+import type { TacticalWorld, UnitVolume } from 'lib/world.ts';
+
+// I know this is jig code, but maybe rehome? Dev ui can grow its own view toolkit.
+function mkRange(
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+  fmt: (v: number) => string,
+  onChange: (v: number) => void,
+) {
+  const f = document.createElement('div');
+  f.className = 'field range';
+  const lbl = document.createElement('span');
+  lbl.textContent = label;
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = String(value);
+  const out = document.createElement('span');
+  out.className = 'meta';
+  out.textContent = fmt(value);
+  input.addEventListener('input', () => {
+    const v = Number(input.value);
+    out.textContent = fmt(v);
+    onChange(v);
+  });
+  f.append(lbl, input, out);
+  return f;
+}
 
 export function mountWorldDebug(
   hudEl: HTMLElement,
@@ -23,6 +56,7 @@ export function mountWorldDebug(
   playback: Playback,
   world: TacticalWorld,
   catalog: PropCatalog,
+  visionOverlay: VisionOverlay,
 ): () => void {
   const { scene } = playback;
   let showLos = false;
@@ -36,7 +70,7 @@ export function mountWorldDebug(
 
   const title = document.createElement('div');
   title.className = 'section-title';
-  title.textContent = 'World Debug';
+  title.textContent = 'world debug';
 
   const row = document.createElement('div');
   row.className = 'row';
@@ -59,12 +93,22 @@ export function mountWorldDebug(
       showLos = v;
       if (!v) clearLosLines();
     }),
-    mkToggle('Colliders', showColliders, v => {
+    mkToggle('colliders', showColliders, v => {
       showColliders = v;
       syncColliders();
     }),
   );
   panel.append(title, row, statusEl);
+  panel.append(mkRange(
+    'playback',
+    playback.getPlaybackSpeed(),
+    0.8,
+    3.0,
+    0.05,
+    v => `${v.toFixed(2)}×`,
+    v => playback.setPlaybackSpeed(v),
+  ), document.createElement('hr'));
+
   hudEl.append(panel);
 
   const clearLosLines = () => {
@@ -138,9 +182,9 @@ export function mountWorldDebug(
 
   let lastKey = '';
   const renderObs = scene.onBeforeRenderObservable.add(() => {
-    const mission = player.snapshot.mission;
+    const encounter = player.snapshot.encounter;
     const selectedId = planner.selectedUnitId;
-    if (!showLos || !mission || !selectedId) {
+    if (!showLos || !encounter || !selectedId) {
       statusEl.textContent = '';
       if (losLines.size) clearLosLines();
       lastKey = '';
@@ -148,7 +192,7 @@ export function mountWorldDebug(
     }
 
     const volumes: UnitVolume[] = [];
-    for (const u of mission.units) {
+    for (const u of encounter.units) {
       const root = playback.getActorRoot(u.id);
       const p = root ? root.position : u.position;
       volumes.push({
@@ -179,7 +223,7 @@ export function mountWorldDebug(
     for (const target of volumes) {
       if (target.id === obs.id) continue;
       const res = world.checkLos(obs, target, volumes);
-      const targetName = mission.units.find(u => u.id === target.id)?.name ?? target.id;
+      const targetName = encounter.units.find(u => u.id === target.id)?.name ?? target.id;
       const pct = Math.round(res.visibility * 100);
       summary.push(
         res.clear

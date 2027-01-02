@@ -1,44 +1,47 @@
-import type { MissionId, MissionState, MovePace, PlannedAction, PlayerId, SafehouseState, TavernPosting,
-  TurnOwner, UnitId } from './gameJunk.ts';
+import type { EncounterId, EncounterState, MovePace, PlannedAction, TurnOwner } from './encounter.ts';
 import type { Vec3 } from './math.ts';
+import type { SafehouseCommand, SafehouseState } from './safehouse.ts';
+import type { EncounterPosting, TavernCommand } from './tavern.ts';
+import type { PlayerId, UnitId } from './unit.ts';
 
 export type PlaybackStep =
-  | { kind: 'move'; unitId: UnitId; from: Vec3; to: Vec3; pace?: MovePace }
-  | { kind: 'ability'; unitId: UnitId; abilityId: string; target?: Vec3; targetUnitId?: UnitId }
+  | { kind: 'move'; unitId: UnitId; from: Vec3; to: Vec3; pace?: MovePace; apCost?: number }
+  | {
+    kind: 'ability';
+    unitId: UnitId;
+    abilityId: string;
+    target?: Vec3;
+    targetUnitId?: UnitId;
+    damage?: number;
+    defeated?: boolean;
+  }
   | { kind: 'interrupt'; promptId: string; unitId: UnitId; reason: string; bonusAp: number };
 
-export type SafehouseCommand =
-  | { kind: 'getState' }
-  | { kind: 'acceptJob'; jobId: string }
-  | { kind: 'craft'; recipeId: string }
-  | { kind: 'recruit'; candidateId: string };
-
-export type TavernCommand =
-  | { kind: 'listPostings' }
-  | { kind: 'postJob'; jobId: string }
-  | { kind: 'joinPosting'; postingId: string }
-  | { kind: 'chat'; text: string };
-
 export type ClientMessage =
-  | { type: 'mission.start'; jobId?: string }
-  | { type: 'mission.updatePlan'; missionId: MissionId; plan: PlannedAction[] }
-  | { type: 'mission.commitPlan'; missionId: MissionId }
-  | { type: 'mission.endTurn'; missionId: MissionId }
-  | { type: 'mission.resolveInterrupt'; missionId: MissionId; promptId: string; actions: PlannedAction[] }
+  | { type: 'encounter.start'; encounterId?: string }
+  | { type: 'encounter.updatePlan'; encounterId: EncounterId; plan: PlannedAction[] }
+  | { type: 'encounter.commitPlan'; encounterId: EncounterId }
+  | { type: 'encounter.endTurn'; encounterId: EncounterId }
+  | {
+    type: 'encounter.resolveInterrupt';
+    encounterId: EncounterId;
+    promptId: string;
+    actions: PlannedAction[];
+  }
   | { type: 'safehouse.command'; command: SafehouseCommand }
   | { type: 'tavern.command'; command: TavernCommand };
 
 export type ShardMessage =
   | { type: 'ready'; playerId: PlayerId }
-  | { type: 'mission.state'; state: MissionState }
+  | { type: 'encounter.state'; state: EncounterState }
   | {
-    type: 'mission.playback';
-    missionId: MissionId;
+    type: 'encounter.playback';
+    encounterId: EncounterId;
     steps: PlaybackStep[];
-    state: MissionState;
+    state: EncounterState;
     turn?: TurnOwner;
   }
   | { type: 'safehouse.state'; state: SafehouseState }
-  | { type: 'tavern.postings'; postings: TavernPosting[] }
+  | { type: 'tavern.postings'; postings: EncounterPosting[] }
   | { type: 'tavern.chat'; from: PlayerId; text: string }
   | { type: 'error'; message: string };

@@ -27,12 +27,7 @@
     "texture": "tex/unit.hair-braid01.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_tail_0",
-          "hair_tail_1",
-          "hair_tail_2",
-          "hair_tail_3"
-        ],
+        "bones": ["hair_tail_0", "hair_tail_1", "hair_tail_2", "hair_tail_3"],
         "stiffness": 0.04,
         "damping": 0.25,
         "gravity": -19,
@@ -105,24 +100,14 @@
     "texture": "tex/unit.hair-elvs-double-mh-braid.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_tail_l_0",
-          "hair_tail_l_1",
-          "hair_tail_l_2",
-          "hair_tail_l_3"
-        ],
+        "bones": ["hair_tail_l_0", "hair_tail_l_1", "hair_tail_l_2", "hair_tail_l_3"],
         "stiffness": 0.04,
         "damping": 0.25,
         "gravity": -19,
         "hitRadius": 0.06
       },
       {
-        "bones": [
-          "hair_tail_r_0",
-          "hair_tail_r_1",
-          "hair_tail_r_2",
-          "hair_tail_r_3"
-        ],
+        "bones": ["hair_tail_r_0", "hair_tail_r_1", "hair_tail_r_2", "hair_tail_r_3"],
         "stiffness": 0.04,
         "damping": 0.25,
         "gravity": -19,
@@ -140,20 +125,14 @@
     "texture": "tex/unit.hair-elvs-inverted-curly-bob.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_fl_0",
-          "hair_fl_1"
-        ],
+        "bones": ["hair_fl_0", "hair_fl_1"],
         "stiffness": 0.12,
         "damping": 0.35,
         "gravity": -8.0,
         "hitRadius": 0.01
       },
       {
-        "bones": [
-          "hair_fr_0",
-          "hair_fr_1"
-        ],
+        "bones": ["hair_fr_0", "hair_fr_1"],
         "stiffness": 0.25,
         "damping": 0.35,
         "gravity": -5.0,
@@ -180,30 +159,21 @@
     "texture": "tex/unit.hair-elvs-short-daisy-hair.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_fl_0",
-          "hair_fl_1"
-        ],
+        "bones": ["hair_fl_0", "hair_fl_1"],
         "stiffness": 0.08,
         "damping": 0.32,
         "gravity": -12,
         "hitRadius": 0.02
       },
       {
-        "bones": [
-          "hair_fr_0",
-          "hair_fr_1"
-        ],
+        "bones": ["hair_fr_0", "hair_fr_1"],
         "stiffness": 0.2,
         "damping": 0.32,
         "gravity": -6.5,
         "hitRadius": 0.01
       },
       {
-        "bones": [
-          "hair_back_0",
-          "hair_back_1"
-        ],
+        "bones": ["hair_back_0", "hair_back_1"],
         "stiffness": 0.2,
         "damping": 0.32,
         "gravity": -6.5,
@@ -266,13 +236,7 @@
     "texture": "tex/unit.hair-long01.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_tail_0",
-          "hair_tail_1",
-          "hair_tail_2",
-          "hair_tail_3",
-          "hair_tail_4"
-        ],
+        "bones": ["hair_tail_0", "hair_tail_1", "hair_tail_2", "hair_tail_3", "hair_tail_4"],
         "stiffness": 0.14,
         "damping": 0.28,
         "gravity": -9.0,
@@ -290,11 +254,7 @@
     "texture": "tex/unit.hair-ponytail01.tex.webp",
     "springChains": [
       {
-        "bones": [
-          "hair_tail_0",
-          "hair_tail_1",
-          "hair_tail_2"
-        ],
+        "bones": ["hair_tail_0", "hair_tail_1", "hair_tail_2"],
         "stiffness": 0.1,
         "damping": 0.25,
         "gravity": -19.0,

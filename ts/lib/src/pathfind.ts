@@ -1,6 +1,6 @@
 import { MinHeap } from './algo.ts';
-import type { UnitId } from './gameJunk.ts';
 import { dist3, roundVec3, type Vec3 } from './math.ts';
+import type { UnitId } from './unit.ts';
 import type { GroundSample, PathOptions, PathResult, TacticalWorld, UnitVolume } from './world.ts';
 
 export const STEP_HEIGHT = 0.6;

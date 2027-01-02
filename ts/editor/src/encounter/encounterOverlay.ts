@@ -7,8 +7,8 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import type { EncounterDef } from 'lib/encounter';
-import type { PropCatalog } from 'lib/map';
+import type { EncounterDef } from 'lib/encounter.ts';
+import type { PropCatalog } from 'lib/map.ts';
 import { createPropSelectionHighlight, PropGhostController } from '../propEditor.ts';
 
 export type EncounterSelection =
@@ -36,7 +36,9 @@ export class EncounterOverlay {
     this.ghost = new PropGhostController(scene);
   }
 
-  setGhost(archetypeId: string | undefined, catalog: PropCatalog, pos?: { x: number; y: number; z: number }): void {
+  setGhost(archetypeId: string | undefined, catalog: PropCatalog,
+    pos?: { x: number; y: number; z: number }): void
+  {
     this.ghost.set(archetypeId, catalog, pos);
   }
 

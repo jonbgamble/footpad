@@ -6,11 +6,11 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { buildColliderMesh } from 'client/mapRenderer';
-import { type MapDef, type PropCatalog, TacticalLayer, type TerrainDef } from 'lib/map';
-import type { Vec3 } from 'lib/math';
-import { sampleTerrain } from 'lib/terrain';
-import type { LosResult, PathResult } from 'lib/world';
+import { buildColliderMesh } from 'client/mapRenderer.ts';
+import { type MapDef, type PropCatalog, TacticalLayer, type TerrainDef } from 'lib/map.ts';
+import type { Vec3 } from 'lib/math.ts';
+import { sampleTerrain } from 'lib/terrain.ts';
+import type { LosResult, PathResult } from 'lib/world.ts';
 import { createPropSelectionHighlight, PropGhostController } from '../propEditor.ts';
 import type { EditorSelection, StoreChange } from './mapStore.ts';
 

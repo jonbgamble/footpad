@@ -1,10 +1,10 @@
-import { mountClient } from 'client/mountClient';
-import { DEFAULT_SANDBOX_ENCOUNTER } from 'lib/mapLoader';
+import { mountClient } from 'client/mountClient.ts';
+const DEFAULT_SANDBOX_ENCOUNTER = 'clearing-ambush';
 import { fetchServerEncounterList } from '../map/fileIo.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
-import { createSandboxActorFactory } from './appearance.jig.ts';
-import { mountWorldDebug } from './worldDebug.jig.ts';
+import { createSandboxActorFactory } from './sandboxAppearance.ts';
+import { mountWorldDebug } from './worldDebug.ts';
 
 const MAX_LOG_LINES = 30;
 
@@ -65,15 +65,16 @@ export function createSandboxMode(): EditorMode {
             client.playback,
             world,
             catalog,
+            client.visionOverlay,
           );
         },
       });
 
       encSelect.addEventListener('change', () => {
-        if (encSelect.value) client.startMission(encSelect.value);
+        if (encSelect.value) client.startEncounter(encSelect.value);
       });
       resetBtn.addEventListener('click', () => {
-        client.startMission(encSelect.value || DEFAULT_SANDBOX_ENCOUNTER);
+        client.startEncounter(encSelect.value || DEFAULT_SANDBOX_ENCOUNTER);
       });
 
       fetchServerEncounterList().then(list => {
