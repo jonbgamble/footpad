@@ -9,10 +9,10 @@ import { MapRenderer } from 'client/mapRenderer.ts';
 import { parseMapDef, parsePropCatalog } from 'lib/map.ts';
 import { loadMapBundle } from 'lib/mapLoader.ts';
 import { bindEditorCamera } from '../cameraStore.ts';
+import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer,
+  serializeMapDef } from '../fileIo.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
-import { fetchServerMapList, pickJsonFile, saveJsonFile, saveMapToServer,
-  serializeMapDef } from './fileIo.ts';
 import { MapOverlay } from './mapOverlay.ts';
 import { mountLeftPanel, mountRightPanel, type PanelCallbacks, type PanelOptions } from './mapPanels.ts';
 import { createBlankMap, MapStore } from './mapStore.ts';
@@ -56,7 +56,6 @@ export function createMapEditorMode(): EditorMode {
       ctx.stage.replaceChildren();
       ctx.leftPanel.replaceChildren();
       ctx.rightPanel.replaceChildren();
-      ctx.fileActions.replaceChildren();
 
       const canvas = document.createElement('canvas');
       canvas.className = 'editor-viewport';
@@ -286,7 +285,13 @@ export function createMapEditorMode(): EditorMode {
       });
       const btnUndo = mkBtn('Undo', () => store.undo());
       const btnRedo = mkBtn('Redo', () => store.redo());
-      ctx.fileActions.replaceChildren(
+      const leftPanelCtrl = mountLeftPanel(ctx.leftPanel, store, panelCallbacks);
+      const actionsSec = document.createElement('div');
+      actionsSec.className = 'section';
+      actionsSec.innerHTML = '<div class="section-title">Document</div><div id="map-actions"></div>';
+      const mapActions = actionsSec.querySelector<HTMLElement>('#map-actions')!;
+      mapActions.className = 'btn-grid';
+      mapActions.append(
         mapStepper.element,
         btnNew,
         btnSave,
@@ -296,8 +301,8 @@ export function createMapEditorMode(): EditorMode {
         btnUndo,
         btnRedo,
       );
+      ctx.leftPanel.append(actionsSec);
 
-      const leftPanelCtrl = mountLeftPanel(ctx.leftPanel, store, panelCallbacks);
       const rightPanelCtrl = mountRightPanel(ctx.rightPanel, store);
 
       const refreshTopBar = () => {
@@ -465,7 +470,6 @@ export function createMapEditorMode(): EditorMode {
           engine.dispose();
           ctx.docStatus.textContent = '';
           ctx.docStatus.className = '';
-          ctx.fileActions.replaceChildren();
           ctx.leftPanel.replaceChildren();
           ctx.rightPanel.replaceChildren();
           ctx.stage.replaceChildren();

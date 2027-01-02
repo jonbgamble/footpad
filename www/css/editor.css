@@ -48,8 +48,7 @@ body {
   letter-spacing: 0.02em;
 }
 
-#mode-tabs,
-#file-actions {
+#mode-tabs {
   display: flex;
   align-items: center;
   gap: 6px;

@@ -12,15 +12,15 @@ export function createUnitMode(): EditorMode {
     label: 'Unit',
     route: '/units',
     mount(ctx) {
-      const { stage, topbar, leftPanel, rightPanel, bottomPanel, fileActions, docStatus } = ctx;
-      topbar.hidden = rightPanel.hidden = false;
-      leftPanel.hidden = bottomPanel.hidden = true;
+      const { stage, topbar, leftPanel, rightPanel, bottomPanel, docStatus } = ctx;
+      topbar.hidden = leftPanel.hidden = rightPanel.hidden = false;
+      bottomPanel.hidden = true;
       docStatus.className = '';
       docStatus.textContent = 'Loading...';
       const canvas = document.createElement('canvas');
       canvas.className = 'editor-viewport';
       stage.replaceChildren(canvas);
-      fileActions.replaceChildren();
+      leftPanel.replaceChildren();
       rightPanel.innerHTML = `
         <div class="section">
           <div class="section-head"><span class="section-title">Appearance</span><span id="kind"></span></div>
@@ -57,8 +57,14 @@ export function createUnitMode(): EditorMode {
           preview.dispose();
           workspace.close();
         };
-        fileActions.innerHTML = '<button>Save catalog</button><button>Discard</button>';
-        const [publish, discard] = fileActions.querySelectorAll('button');
+        leftPanel.innerHTML = `
+          <div class="section">
+            <div class="section-title">Catalog</div>
+            <button id="publish">Save catalog</button>
+            <button id="discard">Discard</button>
+          </div>`;
+        const publish = leftPanel.querySelector<HTMLButtonElement>('#publish')!;
+        const discard = leftPanel.querySelector<HTMLButtonElement>('#discard')!;
         let busy = false;
         let reloadCustom = false;
         const custom = () => state.draft?.custom ?? data.custom;
@@ -168,7 +174,7 @@ export function createUnitMode(): EditorMode {
           dispose?.();
           rightPanel.inert = false;
           stage.replaceChildren();
-          fileActions.replaceChildren();
+          leftPanel.replaceChildren();
           rightPanel.replaceChildren();
         },
       };

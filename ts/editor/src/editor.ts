@@ -9,7 +9,6 @@ import { createUnitMode } from './unit/unitMode.ts';
 const topbarEl = document.getElementById('topbar')!;
 const modeTabsEl = document.getElementById('mode-tabs')!;
 const refreshBtnEl = document.getElementById('refresh-assets') as HTMLButtonElement;
-const fileActionsEl = document.getElementById('file-actions')!;
 const docStatusEl = document.getElementById('doc-status')!;
 const leftPanelEl = document.getElementById('sidebar-left')!;
 const stageEl = document.getElementById('stage')!;
@@ -37,7 +36,6 @@ const shellCtx: EditorShellContext = {
   leftPanel: leftPanelEl,
   rightPanel: rightPanelEl,
   bottomPanel: bottomPanelEl,
-  fileActions: fileActionsEl,
   docStatus: docStatusEl,
   modes,
   selectMode(id) {

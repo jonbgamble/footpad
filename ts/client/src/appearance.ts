@@ -13,24 +13,20 @@ import { createCapsuleActor, type UnitActor, type UnitActorFactory } from './pla
 import { type RigInstance, RigLibrary, type StaticMeshInstance } from './rig.ts';
 import type { SpringChainSpec, SpringColliderSpec } from './springBones.ts';
 
-export const DEFAULT_UNITS_CATALOG_PATH = 'catalogs/units.json';
-export const DEFAULT_OUTFITS_CATALOG_PATH = 'catalogs/outfits.json';
-
 export type TintMap = Record<string, string>;
 export type BaseTintsMap = Record<string, TintMap>;
 
 let catalogCache: { key: string; pending: Promise<AppearanceCatalog> } | undefined;
 
-export function loadAppearanceCatalog(
-  unitsPath: string = DEFAULT_UNITS_CATALOG_PATH,
-  outfitsPath: string = DEFAULT_OUTFITS_CATALOG_PATH,
-): Promise<AppearanceCatalog> {
+export function loadAppearanceCatalog(): Promise<AppearanceCatalog> {
   const hairUrl = assetUrl('catalogs/hair.json');
-  const key = `${assetUrl(unitsPath)}|${assetUrl(outfitsPath)}|${hairUrl}`;
+  const unitsgUrl = assetUrl('catalogs/units.json');
+  const outfitsUrl = assetUrl('catalogs/outfits.json');
+  const key = `${unitsgUrl}|${outfitsUrl}|${hairUrl}`;
   if (catalogCache?.key === key) return catalogCache.pending;
   const pending = Promise.all([
-    fetchAssetJson(assetUrl(unitsPath)) as Promise<Record<string, ArchetypeSpec>>,
-    fetchAssetJson(assetUrl(outfitsPath)) as Promise<Record<string, OutfitSpec>>,
+    fetchAssetJson(unitsgUrl) as Promise<Record<string, ArchetypeSpec>>,
+    fetchAssetJson(outfitsUrl) as Promise<Record<string, OutfitSpec>>,
     fetchAssetJson(hairUrl) as Promise<AppearanceCatalog['hair']>,
   ]).then(([archetypes, outfits, hair]) => ({ archetypes, outfits, hair, gear: {} }));
   catalogCache = { key, pending };

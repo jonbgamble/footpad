@@ -1,6 +1,6 @@
 import { mountClient } from 'client/mountClient.ts';
 const DEFAULT_SANDBOX_ENCOUNTER = 'clearing-ambush';
-import { fetchServerEncounterList } from '../map/fileIo.ts';
+import { fetchServerEncounterList } from '../fileIo.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 import { createSandboxActorFactory } from './sandboxAppearance.ts';
@@ -15,11 +15,11 @@ export function createSandboxMode(): EditorMode {
     route: '/',
     mount(ctx) {
       ctx.topbar.hidden = false;
-      ctx.leftPanel.hidden = true;
+      ctx.leftPanel.hidden = false;
       ctx.rightPanel.hidden = false;
       ctx.bottomPanel.hidden = false;
       ctx.stage.replaceChildren();
-      ctx.fileActions.replaceChildren();
+      ctx.leftPanel.replaceChildren();
       ctx.rightPanel.replaceChildren();
       ctx.bottomPanel.replaceChildren();
       ctx.docStatus.className = '';
@@ -42,7 +42,13 @@ export function createSandboxMode(): EditorMode {
       resetBtn.type = 'button';
       resetBtn.textContent = 'Reset';
 
-      ctx.fileActions.append(encStepper.element, resetBtn);
+      const actionsSec = document.createElement('div');
+      actionsSec.className = 'section';
+      actionsSec.innerHTML = '<div class="section-title">Encounter</div><div id="sandbox-actions"></div>';
+      const sandboxActions = actionsSec.querySelector<HTMLElement>('#sandbox-actions')!;
+      sandboxActions.className = 'btn-grid';
+      sandboxActions.append(encStepper.element, resetBtn);
+      ctx.leftPanel.append(actionsSec);
 
       const worldDebugHost = document.createElement('div');
       ctx.rightPanel.append(worldDebugHost);
@@ -120,7 +126,7 @@ export function createSandboxMode(): EditorMode {
           unmountWorldDebug?.();
           client.dispose();
           ctx.docStatus.textContent = '';
-          ctx.fileActions.replaceChildren();
+          ctx.leftPanel.replaceChildren();
           ctx.stage.replaceChildren();
           ctx.rightPanel.replaceChildren();
           ctx.bottomPanel.replaceChildren();

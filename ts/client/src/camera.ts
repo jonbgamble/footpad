@@ -6,8 +6,9 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 
-const PAN_SPEED_PER_RADIUS = 0.85;
-const ROTATE_SPEED_RAD = 1.6;
+const PAN_SPEED_WORLD_UNITS_PER_SECOND = 15;
+const ROTATION_SPEED_RAD = 3;
+const ROTATION_PIVOT_SCREEN_Y = 0.66;
 const DEFAULT_LIMIT = 20;
 
 const CONTROL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
@@ -69,6 +70,8 @@ export function createBoardCamera(
 
   const held = new Set<string>();
   const abort = new AbortController();
+  let rotationPivot: Vector3 | undefined;
+  let boundsKey: string | undefined;
 
   canvas.addEventListener('contextmenu', ev => ev.preventDefault(), { signal: abort.signal });
   window.addEventListener(
@@ -79,8 +82,20 @@ export function createBoardCamera(
     },
     { signal: abort.signal },
   );
-  window.addEventListener('keyup', ev => held.delete(ev.code), { signal: abort.signal });
-  window.addEventListener('blur', () => held.clear(), { signal: abort.signal });
+  window.addEventListener('keyup', ev => {
+    held.delete(ev.code);
+    if (ev.code === 'KeyQ' || ev.code === 'KeyE') rotationPivot = undefined;
+  }, { signal: abort.signal });
+  window.addEventListener('blur', () => {
+    held.clear();
+    rotationPivot = undefined;
+  }, { signal: abort.signal });
+  canvas.addEventListener('wheel', () => {
+    rotationPivot = undefined;
+  }, { signal: abort.signal });
+  canvas.addEventListener('pointerdown', () => {
+    rotationPivot = undefined;
+  }, { signal: abort.signal });
 
   const obs = scene.onBeforeRenderObservable.add(() => {
     const b = options?.getBounds?.();
@@ -88,13 +103,24 @@ export function createBoardCamera(
     const maxX = b ? b.max.x : DEFAULT_LIMIT;
     const minZ = b ? b.min.z : -DEFAULT_LIMIT;
     const maxZ = b ? b.max.z : DEFAULT_LIMIT;
-    camera.upperRadiusLimit = Math.max(60, Math.max(maxX - minX, maxZ - minZ) * 1.5);
+    const nextBoundsKey = `${minX},${maxX},${minZ},${maxZ}`;
+    if (nextBoundsKey !== boundsKey) {
+      boundsKey = nextBoundsKey;
+      camera.upperRadiusLimit = Math.max(60, (maxX - minX) * 1.5, (maxZ - minZ) * 1.5);
+    }
 
     if (held.size === 0) return;
     const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.1);
 
     const rot = (held.has('KeyE') ? 1 : 0) - (held.has('KeyQ') ? 1 : 0);
-    if (rot) camera.alpha += rot * ROTATE_SPEED_RAD * dt;
+    if (rot) {
+      const delta = rot * ROTATION_SPEED_RAD * dt;
+      rotationPivot ??= screenGroundPivot(scene, camera);
+      if (rotationPivot) {
+        rotateAroundPivot(camera, rotationPivot, delta);
+        camera.alpha += delta;
+      }
+    }
 
     const fwd = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
     const side = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
@@ -104,13 +130,14 @@ export function createBoardCamera(
       const ns = side / len;
       const cos = Math.cos(camera.alpha);
       const sin = Math.sin(camera.alpha);
-      const step = camera.radius * PAN_SPEED_PER_RADIUS * dt;
+      const step = PAN_SPEED_WORLD_UNITS_PER_SECOND * dt;
 
       // Forward on XZ plane is (-cos, -sin); right is (-sin, cos) in Babylon's left-handed space.
       const tx = camera.target.x + (-cos * nf - sin * ns) * step;
       const tz = camera.target.z + (-sin * nf + cos * ns) * step;
       camera.target.x = Math.max(minX, Math.min(maxX, tx));
       camera.target.z = Math.max(minZ, Math.min(maxZ, tz));
+      rotationPivot = undefined;
     }
   });
 
@@ -120,6 +147,42 @@ export function createBoardCamera(
   });
 
   return camera;
+}
+
+function screenGroundPivot(scene: Scene, camera: ArcRotateCamera): Vector3 | undefined {
+  const engine = scene.getEngine();
+  const ray = scene.createPickingRay(
+    engine.getRenderWidth() * 0.5,
+    engine.getRenderHeight() * ROTATION_PIVOT_SCREEN_Y,
+    null,
+    camera,
+  );
+  const horizontal = ray.direction.y;
+  if (Math.abs(horizontal) < 1e-6) return undefined;
+  const distance = (0 - ray.origin.y) / horizontal;
+  if (distance < 0) return undefined;
+  const point = ray.origin.add(ray.direction.scale(distance));
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) return undefined;
+  return new Vector3(point.x, 0, point.z);
+}
+
+function rotateAroundPivot(camera: ArcRotateCamera, pivot: Vector3, delta: number): void {
+  const cos = Math.cos(delta);
+  const sin = Math.sin(delta);
+
+  const rotate = (point: Vector3): Vector3 => {
+    const dx = point.x - pivot.x;
+    const dz = point.z - pivot.z;
+    return new Vector3(
+      pivot.x + dx * cos - dz * sin,
+      point.y,
+      pivot.z + dx * sin + dz * cos,
+    );
+  };
+
+  camera.setTarget(rotate(camera.target), false, false, true);
+  camera.position.copyFrom(rotate(camera.position));
+  camera.update();
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {

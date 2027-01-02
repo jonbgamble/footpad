@@ -2,7 +2,7 @@
   "guard01": {
     "archetype": "human-female",
     "outfit": "plate-cuirass-pauldrons",
-    "tints": {},
+    "tints": { "iris": "#6f90af" },
     "hair": "afro01"
   }
 }

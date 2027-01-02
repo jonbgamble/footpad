@@ -10,7 +10,7 @@ import { createTacticalWorld } from 'lib/tacticalWorld.ts';
 import type { TacticalWorld } from 'lib/world.ts';
 import { bindEditorCamera } from '../cameraStore.ts';
 import { fetchServerEncounterList, fetchServerMapList, saveEncounterToServer,
-  saveJsonFile } from '../map/fileIo.ts';
+  saveJsonFile } from '../fileIo.ts';
 import type { EditorMode } from '../mode.ts';
 import { pickWalkablePoint } from '../propEditor.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
@@ -49,7 +49,6 @@ export function createEncounterMode(): EditorMode {
       ctx.rightPanel.hidden = false;
       ctx.bottomPanel.hidden = true;
       ctx.stage.replaceChildren();
-      ctx.fileActions.replaceChildren();
       ctx.leftPanel.replaceChildren();
       ctx.rightPanel.replaceChildren();
       ctx.docStatus.className = '';
@@ -149,7 +148,13 @@ export function createEncounterMode(): EditorMode {
         saveCurrent();
       });
 
-      ctx.fileActions.append(encStepper.element, mapStepper.element, typeSelect, btnNew, btnSave);
+      const actionsSec = document.createElement('div');
+      actionsSec.className = 'section';
+      actionsSec.innerHTML = '<div class="section-title">Document</div><div id="encounter-actions"></div>';
+      const encounterActions = actionsSec.querySelector<HTMLElement>('#encounter-actions')!;
+      encounterActions.className = 'btn-grid';
+      encounterActions.append(encStepper.element, mapStepper.element, typeSelect, btnNew, btnSave);
+      ctx.leftPanel.append(actionsSec);
 
       const { engine, scene, camera } = createBoardScene(canvas, {
         getBounds: () => world?.map.bounds ?? { min: { x: -20, z: -20 }, max: { x: 20, z: 20 } },
@@ -868,7 +873,6 @@ export function createEncounterMode(): EditorMode {
           scene.dispose();
           engine.dispose();
           ctx.docStatus.textContent = '';
-          ctx.fileActions.replaceChildren();
           ctx.leftPanel.replaceChildren();
           ctx.rightPanel.replaceChildren();
           ctx.stage.replaceChildren();

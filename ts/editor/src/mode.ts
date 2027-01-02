@@ -4,7 +4,6 @@ export interface EditorShellContext {
   readonly leftPanel: HTMLElement;
   readonly rightPanel: HTMLElement;
   readonly bottomPanel: HTMLElement;
-  readonly fileActions: HTMLElement;
   readonly docStatus: HTMLElement;
   readonly modes: readonly EditorMode[];
   selectMode(id: string): void;
