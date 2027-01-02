@@ -1,19 +1,22 @@
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { createBoardScene } from 'client/camera';
 import { MapRenderer } from 'client/mapRenderer';
-import type { EncounterDef, EncounterPod, EncounterSpawn, MissionType, WaypointGraph } from 'lib/encounter';
-import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
+import { applyEncounterToMap, type EncounterDef, type EncounterPod, type EncounterSpawn,
+  type MissionType, parseEncounterDef, validateEncounterDef, type WaypointGraph } from 'lib/encounter';
+import type { MapDef, PropCatalog } from 'lib/map';
+import { DEFAULT_SANDBOX_ENCOUNTER, DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
 import type { Vec3 } from 'lib/math';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 import { bindEditorCamera } from '../cameraStore.ts';
-import { fetchServerMapList, pickJsonFile, saveJsonFile } from '../map/fileIo.ts';
+import { fetchServerEncounterList, fetchServerMapList, saveEncounterToServer,
+  saveJsonFile } from '../map/fileIo.ts';
 import type { EditorMode } from '../mode.ts';
+import { pickWalkablePoint } from '../propEditor.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 import { EncounterOverlay, type EncounterSelection } from './encounterOverlay.ts';
 
-type EncounterTool = 'select' | 'deploy' | 'spawn' | 'node' | 'edge';
+type EncounterTool = 'select' | 'deploy' | 'spawn' | 'node' | 'edge' | 'prop';
 
 const MISSION_TYPES: readonly MissionType[] = ['assault'];
 
@@ -56,23 +59,42 @@ export function createEncounterMode(): EditorMode {
       ctx.stage.append(canvas);
 
       let enc: EncounterDef = createBlankEncounter(DEFAULT_SANDBOX_MAP);
+      let baseMap: MapDef | undefined;
+      let catalog: PropCatalog = {};
       let activeTool: EncounterTool = 'select';
+      let activeArchetype = '';
       let selection: EncounterSelection;
       let activePodId: string | undefined;
       let pendingEdgeFrom: string | undefined;
       let spawnPodInputVal = '';
       let defaultEdgeWeight = 1;
+      let dirty = false;
+      let serverEncountersAvailable = false;
       let world: TacticalWorld | undefined;
       let renderer: MapRenderer | undefined;
+      let dragging: Exclude<EncounterSelection, { kind: 'edge' }>;
 
       const findPod = (id: string | undefined): EncounterPod | undefined =>
         id ? enc.pods.find(p => p.id === id) : undefined;
       const allUnitIds = () => enc.pods.flatMap(p => p.units.map(u => u.id));
+      const allPropIds = () => [
+        ...(baseMap?.props.map(p => p.id) ?? []),
+        ...(enc.props?.map(p => p.id) ?? []),
+      ];
       const ensureGraph = (
         pod: EncounterPod,
       ): WaypointGraph => (pod.waypointGraph ??= { nodes: {}, edges: [] });
 
-      // Topbar controls: map selector, mission type selector, import/export/new
+      // Topbar controls: encounter selector, map selector, mission type, new/save
+      const encSelect = document.createElement('select');
+      encSelect.setAttribute('aria-label', 'Encounter');
+      const encStepper = wrapSelectStepper(encSelect);
+      const addEncOpt = (id: string) => {
+        if (![...encSelect.options].some(o => o.value === id)) {
+          encSelect.add(new Option(id, id));
+        }
+      };
+
       const mapSelect = document.createElement('select');
       mapSelect.setAttribute('aria-label', 'Map');
       const mapStepper = wrapSelectStepper(mapSelect);
@@ -98,45 +120,36 @@ export function createEncounterMode(): EditorMode {
         return b;
       };
 
+      const saveCurrent = async () => {
+        if (serverEncountersAvailable && (await saveEncounterToServer(enc))) {
+          addEncOpt(enc.id);
+          encSelect.value = enc.id;
+          encStepper.sync();
+          dirty = false;
+          syncStatus();
+          return;
+        }
+        if (await saveJsonFile(`${enc.id}.json`, enc)) {
+          dirty = false;
+          syncStatus();
+        }
+      };
+
       const btnNew = mkBtn('New', () => {
         enc = createBlankEncounter(mapSelect.value || DEFAULT_SANDBOX_MAP);
+        enc.id = nextId('enc-', [...encSelect.options].map(o => o.value));
+        dirty = true;
         selection = undefined;
         activePodId = undefined;
         pendingEdgeFrom = undefined;
+        rebuildMapVisuals();
         syncAll();
       });
-      const btnImport = mkBtn('Import', async () => {
-        try {
-          const picked = await pickJsonFile();
-          if (!picked) return;
-          const loaded = picked.data as EncounterDef;
-          if (!loaded?.id || !loaded.mapId) throw new Error('Invalid EncounterDef JSON');
-          enc = {
-            ...loaded,
-            missionType: loaded.missionType ?? 'assault',
-            zones: Array.isArray(loaded.zones) ? loaded.zones : [],
-            pods: Array.isArray(loaded.pods) ? loaded.pods : [],
-            objectives: Array.isArray(loaded.objectives)
-              ? loaded.objectives
-              : [{ id: 'obj-clear', kind: 'defeat' }],
-          };
-          addMapOpt(enc.mapId);
-          mapSelect.value = enc.mapId;
-          mapStepper.sync();
-          typeSelect.value = enc.missionType;
-          selection = undefined;
-          activePodId = enc.pods[0]?.id;
-          pendingEdgeFrom = undefined;
-          await loadMap(enc.mapId);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
-        }
-      });
-      const btnExport = mkBtn('Export', () => {
-        saveJsonFile(`${enc.id}.json`, enc);
+      const btnSave = mkBtn('Save', () => {
+        saveCurrent();
       });
 
-      ctx.fileActions.append(mapStepper.element, typeSelect, btnNew, btnImport, btnExport);
+      ctx.fileActions.append(encStepper.element, mapStepper.element, typeSelect, btnNew, btnSave);
 
       const { engine, scene, camera } = createBoardScene(canvas, {
         getBounds: () => world?.map.bounds ?? { min: { x: -20, z: -20 }, max: { x: 20, z: 20 } },
@@ -147,12 +160,23 @@ export function createEncounterMode(): EditorMode {
       engine.runRenderLoop(() => scene.render());
       const overlay = new EncounterOverlay(scene);
 
+      const rebuildMapVisuals = () => {
+        if (!baseMap) return;
+        const merged = applyEncounterToMap(baseMap, enc);
+        renderer?.dispose();
+        world = createTacticalWorld(merged, catalog);
+        renderer = new MapRenderer(scene, merged, catalog);
+      };
+
       const loadMap = async (mapId: string) => {
         const bundle = await loadMapBundle(mapId);
-        renderer?.dispose();
-        world = createTacticalWorld(bundle.map, bundle.catalog);
-        renderer = new MapRenderer(scene, bundle.map, bundle.catalog);
+        baseMap = bundle.map;
+        catalog = bundle.catalog;
+        if (!activeArchetype || !catalog[activeArchetype]) {
+          activeArchetype = Object.keys(catalog)[0] ?? '';
+        }
         enc.mapId = bundle.map.id;
+        rebuildMapVisuals();
         cameraBinding.activate(`encounter:${enc.id}`, bundle.map.bounds, {
           alpha: -Math.PI / 2,
           beta: Math.PI / 3,
@@ -160,16 +184,28 @@ export function createEncounterMode(): EditorMode {
         syncAll();
       };
 
-      const pickGround = (x: number, y: number): Vec3 | undefined => {
-        if (!renderer) return undefined;
-        const pick = scene.pick(x, y, (m: AbstractMesh) => renderer!.isWalkable(m));
-        if (!pick?.hit || !pick.pickedPoint) return undefined;
-        return {
-          x: Math.round(pick.pickedPoint.x * 4) / 4,
-          y: Math.round(pick.pickedPoint.y * 100) / 100,
-          z: Math.round(pick.pickedPoint.z * 4) / 4,
-        };
+      const loadEncounter = async (encId: string) => {
+        const res = await fetch(`/assets/encounters/${encodeURIComponent(encId)}.json`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        enc = parseEncounterDef(await res.json());
+        dirty = false;
+        addEncOpt(enc.id);
+        encSelect.value = enc.id;
+        encStepper.sync();
+        addMapOpt(enc.mapId);
+        mapSelect.value = enc.mapId;
+        mapStepper.sync();
+        typeSelect.value = enc.missionType;
+        selection = undefined;
+        activePodId = enc.pods[0]?.id;
+        pendingEdgeFrom = undefined;
+        await loadMap(enc.mapId);
       };
+
+      const pickGround = (x: number, y: number, ignorePropId?: string): Vec3 | undefined =>
+        pickWalkablePoint(scene, renderer, world, x, y, { gridSnap: 0.25, snapToGround: true, ignorePropId });
 
       // Left panel: tools + graph/spawn list
       const toolSec = document.createElement('div');
@@ -180,17 +216,20 @@ export function createEncounterMode(): EditorMode {
       const toolGrid = document.createElement('div');
       toolGrid.className = 'btn-grid btn-group';
       const toolDefs: Array<[EncounterTool, string]> = [
-        ['select', 'Select'],
+        ['select', 'Select / Move'],
         ['deploy', 'Deploy Zone'],
         ['spawn', 'Enemy Spawn'],
         ['node', 'Waypoint'],
         ['edge', 'Edge'],
+        ['prop', 'Place Prop'],
       ];
       const toolBtns = new Map<EncounterTool, HTMLButtonElement>();
       for (const [id, label] of toolDefs) {
         const btn = mkBtn(label, () => {
           activeTool = id;
           pendingEdgeFrom = undefined;
+          dragging = undefined;
+          overlay.setGhost(undefined, catalog);
           syncAll();
         });
         toolBtns.set(id, btn);
@@ -200,8 +239,17 @@ export function createEncounterMode(): EditorMode {
       toolHint.className = 'hint';
       toolSec.append(toolTitle, toolGrid, toolHint);
 
+      const propPaletteSec = document.createElement('div');
+      propPaletteSec.className = 'section';
+      const propPaletteTitle = document.createElement('div');
+      propPaletteTitle.className = 'section-title';
+      propPaletteTitle.textContent = 'Prop Palette';
+      const propPaletteList = document.createElement('div');
+      propPaletteList.className = 'list';
+      propPaletteSec.append(propPaletteTitle, propPaletteList);
+
       const listsEl = document.createElement('div');
-      ctx.leftPanel.append(toolSec, listsEl);
+      ctx.leftPanel.append(toolSec, propPaletteSec, listsEl);
 
       // Right panel: encounter metadata + tool options + inspector
       const metaSec = document.createElement('div');
@@ -260,10 +308,26 @@ export function createEncounterMode(): EditorMode {
         const nodes = g ? Object.keys(g.nodes).length : 0;
         const edges = g ? g.edges.length : 0;
         const podTag = pod ? ` · ${pod.id}: ${nodes}n/${edges}e` : '';
-        ctx.docStatus.textContent = `${enc.id} · ${enc.missionType} · ${enc.pods.length} pods${podTag}`;
+        const issues = validateEncounterDef(enc);
+        const issueTag = issues.length > 0 ? ` · ${issues.length} issue${issues.length === 1 ? '' : 's'}` : '';
+        ctx.docStatus.textContent = `${enc.id}${dirty ? ' *' : ''} · ${enc.missionType} · ${enc.pods.length} pods${podTag}${issueTag}`;
+        ctx.docStatus.className = dirty ? 'dirty' : '';
       };
 
       const renderLists = () => {
+        propPaletteSec.hidden = activeTool !== 'prop';
+        if (activeTool === 'prop') {
+          propPaletteList.replaceChildren();
+          for (const arch of Object.values(catalog)) {
+            const btn = mkBtn(`${arch.id} (${arch.colliders.length})`, () => {
+              activeArchetype = arch.id;
+              renderLists();
+            });
+            btn.className = arch.id === activeArchetype ? 'list-item active' : 'list-item';
+            propPaletteList.append(btn);
+          }
+        }
+
         listsEl.replaceChildren();
         const mkList = (title: string,
           items: Array<{ label: string; meta?: string; active: boolean; onClick: () => void }>) =>
@@ -292,6 +356,20 @@ export function createEncounterMode(): EditorMode {
           sec.append(h, list);
           listsEl.append(sec);
         };
+
+        const encProps = enc.props ?? [];
+        mkList(
+          `Encounter Props (${encProps.length})`,
+          encProps.map(p => ({
+            label: p.id,
+            meta: p.archetype,
+            active: selection?.kind === 'prop' && selection.id === p.id,
+            onClick: () => {
+              selection = { kind: 'prop', id: p.id };
+              syncAll();
+            },
+          })),
+        );
 
         mkList(
           `Pods (${enc.pods.length})`,
@@ -417,6 +495,7 @@ export function createEncounterMode(): EditorMode {
               delete g.nodes[id];
               g.edges = g.edges.filter(e => e.from !== id && e.to !== id);
               if (pod.startNodeId === id) delete pod.startNodeId;
+              dirty = true;
               selection = undefined;
               syncAll();
             }),
@@ -440,6 +519,7 @@ export function createEncounterMode(): EditorMode {
           wi.addEventListener('change', () => {
             const n = Number(wi.value);
             edge.weight = Number.isFinite(n) && n > 0 ? n : 1;
+            dirty = true;
             syncAll();
           });
           wf.append(wl, wi);
@@ -447,10 +527,73 @@ export function createEncounterMode(): EditorMode {
             wf,
             mkBtn('Delete Edge', () => {
               findPod(podId)?.waypointGraph?.edges.splice(idx, 1);
+              dirty = true;
               selection = undefined;
               syncAll();
             }),
           );
+          return;
+        }
+
+        if (selection.kind === 'prop') {
+          const propId = selection.id;
+          const prop = enc.props?.find(p => p.id === propId);
+          if (!prop) return;
+          const info = document.createElement('div');
+          info.className = 'hint';
+          info.textContent = `${prop.id} · ${prop.archetype}`;
+          const rf = document.createElement('div');
+          rf.className = 'field';
+          const rl = document.createElement('span');
+          rl.textContent = 'Yaw (°)';
+          const ri = document.createElement('input');
+          ri.type = 'number';
+          ri.step = '15';
+          ri.value = String(Math.round(((prop.rotY ?? 0) * 180) / Math.PI));
+          ri.addEventListener('change', () => {
+            const deg = Number(ri.value);
+            prop.rotY = Number.isFinite(deg) ? (deg * Math.PI) / 180 : 0;
+            dirty = true;
+            rebuildMapVisuals();
+            syncAll();
+          });
+          rf.append(rl, ri);
+          inspectorEl.append(
+            info,
+            rf,
+            mkBtn('Delete Prop', () => {
+              enc.props = (enc.props ?? []).filter(p => p.id !== prop.id);
+              if (enc.props.length === 0) delete enc.props;
+              dirty = true;
+              selection = undefined;
+              rebuildMapVisuals();
+              syncAll();
+            }),
+          );
+        }
+      };
+
+      const validationSec = document.createElement('div');
+      validationSec.className = 'section';
+      ctx.rightPanel.append(validationSec);
+
+      const renderValidation = () => {
+        validationSec.replaceChildren();
+        const issues = validateEncounterDef(enc);
+        if (issues.length === 0) {
+          validationSec.hidden = true;
+          return;
+        }
+        validationSec.hidden = false;
+        const h = document.createElement('div');
+        h.className = 'section-title';
+        h.textContent = `Validation (${issues.length})`;
+        validationSec.append(h);
+        for (const msg of issues) {
+          const item = document.createElement('div');
+          item.className = 'hint';
+          item.textContent = `• ${msg}`;
+          validationSec.append(item);
         }
       };
 
@@ -472,20 +615,93 @@ export function createEncounterMode(): EditorMode {
           ? (activePodId
             ? `Click ground to add waypoint for "${activePodId}"`
             : 'Select a pod first to author its graph')
-          : 'Click zone, spawn, or waypoint node to inspect';
-        overlay.sync(enc, selection, activePodId, pendingEdgeFrom);
+          : activeTool === 'prop'
+          ? `Click ground to place encounter prop "${activeArchetype}"`
+          : 'Click to inspect; drag zone, spawn, node, or encounter prop';
+        overlay.sync(enc, selection, activePodId, pendingEdgeFrom, catalog);
         renderLists();
         renderInspector();
+        renderValidation();
         syncStatus();
       };
 
       const pointerObs = scene.onPointerObservable.add(info => {
+        if (info.type === PointerEventTypes.POINTERMOVE) {
+          if (activeTool === 'prop') {
+            const pt = pickGround(scene.pointerX, scene.pointerY);
+            overlay.setGhost(pt ? activeArchetype : undefined, catalog, pt);
+            return;
+          }
+          if (activeTool === 'select' && dragging) {
+            const pt = pickGround(
+              scene.pointerX,
+              scene.pointerY,
+              dragging.kind === 'prop' ? dragging.id : undefined,
+            );
+            if (!pt) return;
+            if (dragging.kind === 'zone') {
+              const z = enc.zones.find(item => item.id === dragging!.id);
+              if (z?.shape.kind === 'box') {
+                const hw = (z.shape.max.x - z.shape.min.x) * 0.5;
+                const hd = (z.shape.max.z - z.shape.min.z) * 0.5;
+                const h = z.shape.max.y - z.shape.min.y;
+                z.shape.min = { x: pt.x - hw, y: pt.y - 0.25, z: pt.z - hd };
+                z.shape.max = { x: pt.x + hw, y: pt.y - 0.25 + h, z: pt.z + hd };
+              } else if (z?.shape.kind === 'cylinder') {
+                z.shape.base = { ...pt };
+              }
+            } else if (dragging.kind === 'spawn') {
+              const dragSpawn = dragging;
+              const s = findPod(dragSpawn.podId)?.units.find(u => u.id === dragSpawn.id);
+              if (s) s.position = { ...pt };
+            } else if (dragging.kind === 'node') {
+              const g = findPod(dragging.podId)?.waypointGraph;
+              if (g && Object.hasOwn(g.nodes, dragging.id)) g.nodes[dragging.id] = { ...pt };
+            } else if (dragging.kind === 'prop') {
+              const dragProp = dragging;
+              const p = enc.props?.find(item => item.id === dragProp.id);
+              if (p) {
+                p.pos = { ...pt };
+                renderer?.getPropNode(p.id)?.position.set(p.pos.x, p.pos.y, p.pos.z);
+              }
+            }
+            dirty = true;
+            overlay.sync(enc, selection, activePodId, pendingEdgeFrom, catalog);
+          }
+          return;
+        }
+
+        if (info.type === PointerEventTypes.POINTERUP && info.event.button === 0) {
+          if (dragging) {
+            if (dragging.kind === 'prop') rebuildMapVisuals();
+            dragging = undefined;
+            syncAll();
+          }
+          return;
+        }
+
         if (info.type !== PointerEventTypes.POINTERDOWN || info.event.button !== 0) return;
         const pick = scene.pick(scene.pointerX, scene.pointerY);
-        const encPick = (pick?.pickedMesh?.metadata as { encPick?: EncounterSelection } | null)?.encPick;
+        const meta = pick?.pickedMesh?.metadata as {
+          encPick?: EncounterSelection;
+          propId?: string;
+        } | null;
+        const encPick = meta?.encPick;
 
         if (activeTool === 'select') {
-          selection = encPick;
+          if (encPick) {
+            selection = encPick;
+            if (encPick.kind !== 'edge') dragging = encPick;
+            syncAll();
+            return;
+          }
+          if (meta?.propId && enc.props?.some(p => p.id === meta.propId)) {
+            selection = { kind: 'prop', id: meta.propId };
+            dragging = { kind: 'prop', id: meta.propId };
+            syncAll();
+            return;
+          }
+          selection = undefined;
           syncAll();
           return;
         }
@@ -514,6 +730,7 @@ export function createEncounterMode(): EditorMode {
                 to: encPick.id,
                 ...(defaultEdgeWeight !== 1 ? { weight: defaultEdgeWeight } : {}),
               });
+              dirty = true;
             }
             selection = { kind: 'edge', podId: pod.id, index: g.edges.length - 1 };
           }
@@ -524,6 +741,17 @@ export function createEncounterMode(): EditorMode {
 
         const pt = pickGround(scene.pointerX, scene.pointerY);
         if (!pt) return;
+
+        if (activeTool === 'prop') {
+          if (!activeArchetype) return;
+          const id = nextId(`enc-${activeArchetype}-`, allPropIds());
+          (enc.props ??= []).push({ id, archetype: activeArchetype, pos: pt });
+          dirty = true;
+          selection = { kind: 'prop', id };
+          rebuildMapVisuals();
+          syncAll();
+          return;
+        }
 
         if (activeTool === 'deploy') {
           // 'assault' uses a single starting deploy zone.
@@ -537,6 +765,7 @@ export function createEncounterMode(): EditorMode {
             },
           };
           enc.zones = [...enc.zones.filter(item => item.kind !== 'deploy'), z];
+          dirty = true;
           selection = { kind: 'zone', id: z.id };
           syncAll();
           return;
@@ -549,7 +778,7 @@ export function createEncounterMode(): EditorMode {
             pod = { id: targetPodId, units: [] };
             enc.pods.push(pod);
           }
-          const id = nextId('e', allUnitIds());
+          const id = nextId('enemy-', allUnitIds());
           const spawn: EncounterSpawn = {
             id,
             name: `Enemy ${id}`,
@@ -561,6 +790,7 @@ export function createEncounterMode(): EditorMode {
             appearance: { archetype: 'human-male', outfit: 'base' },
           };
           pod.units.push(spawn);
+          dirty = true;
           activePodId = pod.id;
           selection = { kind: 'spawn', podId: pod.id, id };
           syncAll();
@@ -573,16 +803,26 @@ export function createEncounterMode(): EditorMode {
           const g = ensureGraph(pod);
           const id = nextId('w', Object.keys(g.nodes));
           g.nodes[id] = pt;
+          dirty = true;
           selection = { kind: 'node', podId: pod.id, id };
           syncAll();
         }
       });
 
+      encSelect.addEventListener('change', () => {
+        if (encSelect.value) {
+          loadEncounter(encSelect.value).catch(err => console.error(err));
+        }
+      });
       mapSelect.addEventListener('change', () => {
-        if (mapSelect.value) loadMap(mapSelect.value).catch(err => console.error(err));
+        if (mapSelect.value) {
+          dirty = true;
+          loadMap(mapSelect.value).catch(err => console.error(err));
+        }
       });
       typeSelect.addEventListener('change', () => {
         enc.missionType = typeSelect.value as MissionType;
+        dirty = true;
         syncStatus();
       });
 
@@ -592,10 +832,22 @@ export function createEncounterMode(): EditorMode {
         mapStepper.sync();
       });
 
+      const encList = await fetchServerEncounterList();
+      if (encList) {
+        serverEncountersAvailable = true;
+        for (const id of encList) addEncOpt(id);
+        encStepper.sync();
+      }
+
+      const initialEncId = encList?.includes(DEFAULT_SANDBOX_ENCOUNTER)
+        ? DEFAULT_SANDBOX_ENCOUNTER
+        : encList?.[0];
+
       try {
-        await loadMap(enc.mapId);
+        if (initialEncId) await loadEncounter(initialEncId);
+        else await loadMap(enc.mapId);
       } catch (err) {
-        console.error('Failed to load encounter map:', err);
+        console.error('Failed to load encounter:', err);
         syncAll();
       }
 

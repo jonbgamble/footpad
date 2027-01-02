@@ -55,6 +55,7 @@ export interface UnitState {
  */
 export interface MissionState {
   id: MissionId;
+  encounterId?: string;
   mapId?: string;
   round: number;
   phase: MissionPhase;

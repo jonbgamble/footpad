@@ -78,9 +78,6 @@ export interface MapDef {
   bounds: { min: Vec3; max: Vec3 };
   terrain: TerrainDef;
   props: PropInstance[];
-  // Legacy encounter fields; new encounter data belongs in EncounterDef (encounter.ts).
-  zones: ZoneDef[];
-  waypoints?: Record<string, Vec3[]>;
 }
 
 // Wire delta representing runtime changes to a map's dynamic obstacles.
@@ -153,9 +150,8 @@ export function parseMapDef(raw: unknown): MapDef {
     || !isVec3(m.bounds.max)
     || !m.terrain
     || !Array.isArray(m.props)
-    || !Array.isArray(m.zones)
   ) {
-    throw new Error('Invalid MapDef JSON: missing required fields (id, bounds, terrain, props, zones)');
+    throw new Error('Invalid MapDef JSON: missing required fields (id, bounds, terrain, props)');
   }
   if (
     m.bounds.min.x > m.bounds.max.x
@@ -195,7 +191,5 @@ export function parseMapDef(raw: unknown): MapDef {
     bounds: { min: { ...m.bounds.min }, max: { ...m.bounds.max } },
     terrain,
     props: m.props,
-    zones: m.zones,
-    ...(m.waypoints ? { waypoints: m.waypoints } : {}),
   };
 }

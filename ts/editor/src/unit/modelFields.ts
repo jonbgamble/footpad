@@ -1,5 +1,6 @@
 import { type AppearanceCatalog, resolveEffectiveTints } from 'client/appearance';
 import type { UnitAppearance } from 'lib/gameJunk';
+import { colorSwatch, openColorPicker } from '../colorControls.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 
 const features = ['body', 'iris', 'brows', 'hair'];
@@ -76,25 +77,24 @@ export function renderModelFields(
   const palette = document.createElement('div');
   palette.className = 'skin-palette';
   for (const body of complexions) {
-    const swatch = document.createElement('button');
-    swatch.title = `Skin ${body}`;
-    swatch.style.background = body;
-    swatch.onclick = () => update({ ...app, tints: { ...app.tints, body } });
-    palette.append(swatch);
+    palette.append(
+      colorSwatch(`Skin ${body}`, body, () => update({ ...app, tints: { ...app.tints, body } })),
+    );
   }
   panel.append(palette);
   const slots = new Set([...features, ...Object.keys(asset.textures ?? {}), ...Object.keys(colors ?? {})]);
   for (const slot of slots) {
     if (slot === 'hair' && !app.hair) continue;
     const row = document.createElement('label');
-    const color = document.createElement('input');
-    color.type = 'color';
-    color.value = colors[slot] ?? '#ffffff';
-    color.oninput = () => {
-      app = { ...app, tints: { ...app.tints, [slot]: color.value } };
-      update(app, false);
-    };
-    row.append(slot === 'hair' ? 'Hair color' : slot, color);
+    const name = slot === 'hair' ? 'Hair color' : slot;
+    const color = colorSwatch(name, colors[slot] ?? '#ffffff', swatch => {
+      const before = app;
+      openColorPicker(panel, swatch, hex => {
+        app = { ...app, tints: { ...app.tints, [slot]: hex } };
+        update(app, false);
+      }, () => update(app = before, false));
+    });
+    row.append(name, color);
     panel.append(row);
   }
   const reset = document.createElement('button');

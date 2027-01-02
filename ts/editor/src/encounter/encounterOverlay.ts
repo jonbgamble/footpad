@@ -8,12 +8,15 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { EncounterDef } from 'lib/encounter';
+import type { PropCatalog } from 'lib/map';
+import { createPropSelectionHighlight, PropGhostController } from '../propEditor.ts';
 
 export type EncounterSelection =
   | { kind: 'zone'; id: string }
   | { kind: 'spawn'; podId: string; id: string }
   | { kind: 'node'; podId: string; id: string }
   | { kind: 'edge'; podId: string; index: number }
+  | { kind: 'prop'; id: string }
   | undefined;
 
 const POD_COLORS = [
@@ -25,19 +28,33 @@ const POD_COLORS = [
 
 export class EncounterOverlay {
   private root?: TransformNode;
+  private propSelection?: TransformNode;
+  private readonly ghost: PropGhostController;
   private readonly mats: StandardMaterial[] = [];
 
-  constructor(private readonly scene: Scene) {}
+  constructor(private readonly scene: Scene) {
+    this.ghost = new PropGhostController(scene);
+  }
+
+  setGhost(archetypeId: string | undefined, catalog: PropCatalog, pos?: { x: number; y: number; z: number }): void {
+    this.ghost.set(archetypeId, catalog, pos);
+  }
 
   sync(
     enc: EncounterDef,
     selection: EncounterSelection,
     activePodId?: string,
     pendingEdgeFrom?: string,
+    catalog?: PropCatalog,
   ): void {
     this.clear();
     const root = new TransformNode('encounter-overlay', this.scene);
     this.root = root;
+
+    if (selection?.kind === 'prop' && catalog) {
+      const prop = enc.props?.find(p => p.id === selection.id);
+      if (prop) this.propSelection = createPropSelectionHighlight(this.scene, prop, catalog);
+    }
 
     // 1. Zones (currently deploy only for 'assault')
     for (const z of enc.zones) {
@@ -167,11 +184,14 @@ export class EncounterOverlay {
   private clear(): void {
     this.root?.dispose(false, true);
     this.root = undefined;
+    this.propSelection?.dispose(false, true);
+    this.propSelection = undefined;
     for (const m of this.mats) m.dispose();
     this.mats.length = 0;
   }
 
   dispose(): void {
     this.clear();
+    this.ghost.dispose();
   }
 }

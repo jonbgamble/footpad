@@ -1,5 +1,5 @@
 import { initManifest } from 'lib/asset';
-import { loadMapBundle } from 'lib/mapLoader';
+import { loadEncounterBundle } from 'lib/mapLoader';
 import type { ClientMessage, ShardMessage } from 'lib/protocol';
 import { createSandboxConfig } from './sandbox.jig.ts';
 import { ShardServer } from './shardServer.ts';
@@ -11,9 +11,9 @@ interface WorkerScope {
 
 const scope = globalThis as unknown as WorkerScope;
 const shard = new ShardServer(
-  createSandboxConfig(async mapId => {
+  createSandboxConfig(async encounterId => {
     await initManifest();
-    return loadMapBundle(mapId);
+    return loadEncounterBundle(encounterId);
   }),
 );
 const localPlayerId = 'local';

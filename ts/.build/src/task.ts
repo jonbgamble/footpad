@@ -171,7 +171,7 @@ async function watchGlob({ cwd, path: globPath }: CwdPath, key: TaskKey): Promis
         folders.filter(f => mm.isMatch(basename(f), head)).map(f => watchGlob({ cwd: f, path }, key)),
       )
     );
-  } else if (path) {
+  } else if (path && await isFolder(join(cwd, head))) {
     return watchGlob({ cwd: join(cwd, head), path }, key);
   }
   addFsWatch(cwd, key);
@@ -197,7 +197,10 @@ async function onFsEvent(fsw: FSWatch, event: string, filename: string | null) {
   for (const watch of [...fsw.keys].map(k => tasks.get(k)!)) {
     const fullglobs = definedUnique(watch.includes.map(({ cwd, path }) => join(cwd, path)));
     if (directory) {
-      const affected = watch.includes.filter(({ cwd, path }) => fullpath.startsWith(mm.scan(join(cwd, path)).base));
+      const affected = watch.includes.filter(({ cwd, path }) => {
+        const base = mm.scan(join(cwd, path)).base;
+        return fullpath === base || fullpath.startsWith(base + sep) || base.startsWith(fullpath + sep);
+      });
       if (!affected.length) continue;
       await Promise.all(affected.map(include => watchGlob(include, watch.key)));
     } else if (!mm.isMatch(fullpath, fullglobs)) continue;

@@ -1,1 +1,8 @@
-{}
+{
+  "guard01": {
+    "archetype": "human-female",
+    "outfit": "plate-cuirass-pauldrons",
+    "tints": {},
+    "hair": "afro01"
+  }
+}

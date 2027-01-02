@@ -1,4 +1,3 @@
-import type { ZoneDef } from './encounter.ts';
 import type { UnitId } from './gameJunk.ts';
 import type { MapDef, MapDynamicState, PropCatalog, PropInstance, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
@@ -93,9 +92,6 @@ export interface TacticalWorld {
 
   // Compute a continuous walkable path between two world positions.
   findPath(from: Vec3, to: Vec3, radius: number, height: number, options?: PathOptions): PathResult;
-
-  // Query semantic zones containing a world point.
-  zonesAt(point: Vec3): ZoneDef[];
 
   // Runtime mutation hooks for doors, destructibles, smoke, etc.
   setPropActive(propId: string, active: boolean): void;

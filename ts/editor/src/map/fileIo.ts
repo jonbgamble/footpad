@@ -1,3 +1,4 @@
+import type { EncounterDef } from 'lib/encounter';
 import type { MapDef } from 'lib/map';
 
 export async function pickJsonFile(): Promise<{ name: string; data: unknown } | undefined> {
@@ -61,22 +62,39 @@ export async function saveJsonFile(suggestedName: string, data: unknown): Promis
 }
 
 export async function fetchServerMapList(): Promise<string[] | undefined> {
+  return fetchDevList('/dev/maps', 'maps');
+}
+
+export async function saveMapToServer(map: MapDef): Promise<boolean> {
+  return putDevJson(`/dev/maps/${encodeURIComponent(map.id)}`, serializeMapDef(map));
+}
+
+export async function fetchServerEncounterList(): Promise<string[] | undefined> {
+  return fetchDevList('/dev/encounters', 'encounters');
+}
+
+export async function saveEncounterToServer(enc: EncounterDef): Promise<boolean> {
+  return putDevJson(`/dev/encounters/${encodeURIComponent(enc.id)}`, enc);
+}
+
+async function fetchDevList(url: string, key: string): Promise<string[] | undefined> {
   try {
-    const res = await fetch('/dev/maps', { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return undefined;
-    const body = (await res.json()) as { maps?: unknown };
-    return Array.isArray(body.maps) ? body.maps.filter((m): m is string => typeof m === 'string') : undefined;
+    const body = (await res.json()) as Record<string, unknown>;
+    const list = body[key];
+    return Array.isArray(list) ? list.filter((m): m is string => typeof m === 'string') : undefined;
   } catch {
     return undefined;
   }
 }
 
-export async function saveMapToServer(map: MapDef): Promise<boolean> {
+async function putDevJson(url: string, data: unknown): Promise<boolean> {
   try {
-    const res = await fetch(`/dev/maps/${encodeURIComponent(map.id)}`, {
+    const res = await fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(serializeMapDef(map)),
+      body: JSON.stringify(data),
     });
     return res.ok;
   } catch {
@@ -90,16 +108,11 @@ export function serializeMapDef(map: MapDef): Record<string, unknown> {
     heights: Array.from(map.terrain.heights, h => Math.round(h * 100) / 100),
   };
 
-  const out: Record<string, unknown> = {
+  return {
     id: map.id,
     version: map.version,
     bounds: map.bounds,
     terrain,
     props: map.props,
-    zones: map.zones,
   };
-  if (map.waypoints && Object.keys(map.waypoints).length > 0) {
-    out.waypoints = map.waypoints;
-  }
-  return out;
 }

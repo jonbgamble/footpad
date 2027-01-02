@@ -129,6 +129,7 @@ export class ShardServer {
     }
     const state: MissionState = {
       id,
+      encounterId: resolved?.encounter.id,
       mapId: resolved?.map.id,
       round: 1,
       phase: 'planning',

@@ -1,6 +1,7 @@
 import { jsUrl } from 'lib/asset';
+import { applyEncounterToMap } from 'lib/encounter';
 import type { MapDef, PropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_MAP, loadMapBundle } from 'lib/mapLoader';
+import { DEFAULT_SANDBOX_ENCOUNTER, loadEncounterBundle } from 'lib/mapLoader';
 import { createTacticalWorld } from 'lib/tacticalWorld';
 import type { TacticalWorld } from 'lib/world';
 import { createAppearanceActorFactory, loadAppearanceCatalog } from './appearance.ts';
@@ -10,10 +11,10 @@ import { createWorkerShardLink, Player, type ShardLink } from './player.ts';
 import { mountTacticalHud, type TacticalHud } from './tacticalHud.ts';
 
 export interface ClientOptions {
-  initialMapId?: string;
+  initialEncounterId?: string;
   link?: ShardLink;
   actorFactory?: UnitActorFactory;
-  onWorldLoaded?: (world: TacticalWorld, catalog: PropCatalog, map: MapDef) => void;
+  onWorldLoaded?: (world: TacticalWorld, catalog: PropCatalog, map: MapDef, encounterId: string) => void;
 }
 
 export interface ClientApp {
@@ -23,8 +24,9 @@ export interface ClientApp {
   readonly player: Player;
   readonly planner: Planner;
   readonly hud: TacticalHud;
+  readonly activeEncounterId: string | undefined;
   readonly activeMapId: string | undefined;
-  startMission(jobId?: string): void;
+  startMission(encounterId?: string): void;
   dispose(): void;
 }
 
@@ -52,8 +54,9 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
   const planner = new Planner(player, playback);
 
   let activeWorld: TacticalWorld | undefined;
+  let loadedEncounterId: string | undefined;
+  let loadingEncounterId: string | undefined;
   let loadedMapId: string | undefined;
-  let loadingMapId: string | undefined;
   let disposed = false;
 
   const hud = mountTacticalHud(root, player, () => activeWorld);
@@ -63,35 +66,37 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
   });
   const unsubPlanner = planner.subscribe(unitId => hud.selectUnit(unitId));
 
-  const ensureMapLoaded = (mapId: string) => {
-    if (disposed || mapId === loadedMapId || mapId === loadingMapId) return;
-    loadingMapId = mapId;
-    loadMapBundle(mapId)
-      .then(({ map, catalog }) => {
-        if (disposed || loadingMapId !== mapId) return;
-        loadedMapId = mapId;
-        loadingMapId = undefined;
-        activeWorld = createTacticalWorld(map, catalog);
-        playback.loadMap(map, catalog, activeWorld);
+  const ensureEncounterLoaded = (encounterId: string) => {
+    if (disposed || encounterId === loadedEncounterId || encounterId === loadingEncounterId) return;
+    loadingEncounterId = encounterId;
+    loadEncounterBundle(encounterId)
+      .then(({ encounter, map, catalog }) => {
+        if (disposed || loadingEncounterId !== encounterId) return;
+        const merged = applyEncounterToMap(map, encounter);
+        loadedEncounterId = encounterId;
+        loadedMapId = map.id;
+        loadingEncounterId = undefined;
+        activeWorld = createTacticalWorld(merged, catalog);
+        playback.loadMap(merged, catalog, activeWorld);
         planner.setWorld(activeWorld);
-        options.onWorldLoaded?.(activeWorld, catalog, map);
+        options.onWorldLoaded?.(activeWorld, catalog, merged, encounter.id);
         hud.refresh();
       })
       .catch(err => {
         if (disposed) return;
-        loadingMapId = undefined;
+        loadingEncounterId = undefined;
         hud.setBanner('Load Error');
-        console.error(`Failed to load map "${mapId}":`, err);
+        console.error(`Failed to load encounter "${encounterId}":`, err);
       });
   };
 
   const unsubMapSync = player.subscribe(snap => {
-    if (snap.mission?.mapId) ensureMapLoaded(snap.mission.mapId);
+    if (snap.mission?.encounterId) ensureEncounterLoaded(snap.mission.encounterId);
   });
 
-  const initialMap = options.initialMapId ?? DEFAULT_SANDBOX_MAP;
-  ensureMapLoaded(initialMap);
-  player.startMission(initialMap);
+  const initialEncounter = options.initialEncounterId ?? DEFAULT_SANDBOX_ENCOUNTER;
+  ensureEncounterLoaded(initialEncounter);
+  player.startMission(initialEncounter);
 
   return {
     root,
@@ -100,12 +105,15 @@ export function mountClient(container: HTMLElement, options: ClientOptions = {})
     player,
     planner,
     hud,
+    get activeEncounterId() {
+      return loadedEncounterId;
+    },
     get activeMapId() {
       return loadedMapId;
     },
-    startMission(jobId = loadedMapId ?? DEFAULT_SANDBOX_MAP) {
-      ensureMapLoaded(jobId);
-      player.startMission(jobId);
+    startMission(encounterId = loadedEncounterId ?? DEFAULT_SANDBOX_ENCOUNTER) {
+      ensureEncounterLoaded(encounterId);
+      player.startMission(encounterId);
     },
     dispose() {
       disposed = true;

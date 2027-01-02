@@ -7,40 +7,10 @@ import { ENV_OWNER_ID, type PlannedAction, type PlayerId, type SafehouseState,
   type UnitState } from 'lib/gameJunk';
 import { metersPerAp, resolveClampedMove } from 'lib/maneuver';
 import type { MapDef, PropCatalog } from 'lib/map';
-import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
+import { DEFAULT_SANDBOX_ENCOUNTER } from 'lib/mapLoader';
 import { unitToVolume } from 'lib/tacticalWorld';
 import { planPatrolTurn } from './patrol.ts';
 import type { EncounterResolver, InterruptPayload, MissionSession, ShardConfig } from './shardServer.ts';
-
-export function createSandboxEncounter(map: MapDef): EncounterDef {
-  return {
-    id: `enc-${map.id}`,
-    mapId: map.id,
-    missionType: 'assault',
-    title: "Hijack the Duke's Convoy",
-    contactId: 'peasant-guild',
-    // Seed from legacy map.zones until clearing.json migrates off encounter fields.
-    zones: map.zones,
-    pods: [
-      {
-        id: 'pod-1',
-        units: [
-          {
-            id: 'g1',
-            name: 'Guard',
-            position: { x: 3.2, y: 0, z: 0 },
-            facing: -Math.PI / 2,
-            ap: 3,
-            maxAp: 3,
-            moveRate: 4.2,
-            appearance: { archetype: 'human-male', outfit: 'base' },
-          },
-        ],
-      },
-    ],
-    objectives: [{ id: 'obj-clear', kind: 'defeat' }],
-  };
-}
 
 export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterContext): UnitState[] {
   const anchor = encounter?.deployAnchor() ?? { x: 0, y: 0, z: 0 };
@@ -87,11 +57,7 @@ export function createSandboxSquad(ownerId: PlayerId, encounter?: EncounterConte
     pod.units.map(spawn => ({
       ...spawn,
       ownerId: ENV_OWNER_ID,
-      position: {
-        x: baseX + spawn.position.x,
-        y: spawn.position.y,
-        z: baseZ + spawn.position.z,
-      },
+      position: { ...spawn.position },
     }))
   );
 
@@ -159,21 +125,13 @@ export function evaluateSandboxInterrupt(
 }
 
 export function createSandboxConfig(
-  loadBundle: (mapId: string) => Promise<{ map: MapDef; catalog: PropCatalog }>,
+  loadEncounter: (
+    encounterId: string,
+  ) => Promise<{ encounter: EncounterDef; map: MapDef; catalog: PropCatalog }>,
 ): ShardConfig {
-  const cache = new Map<string, Promise<{ map: MapDef; catalog: PropCatalog }>>();
   const resolveEncounter: EncounterResolver = async jobId => {
-    const mapId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_MAP;
-    let pending = cache.get(mapId);
-    if (!pending) {
-      pending = loadBundle(mapId).catch(err => {
-        cache.delete(mapId);
-        throw err;
-      });
-      cache.set(mapId, pending);
-    }
-    const bundle = await pending;
-    return { ...bundle, encounter: createSandboxEncounter(bundle.map) };
+    const encounterId = jobId && jobId !== 'job-convoy' ? jobId : DEFAULT_SANDBOX_ENCOUNTER;
+    return loadEncounter(encounterId);
   };
 
   return {

@@ -11,6 +11,7 @@ import { type MapDef, type PropCatalog, TacticalLayer, type TerrainDef } from 'l
 import type { Vec3 } from 'lib/math';
 import { sampleTerrain } from 'lib/terrain';
 import type { LosResult, PathResult } from 'lib/world';
+import { createPropSelectionHighlight, PropGhostController } from '../propEditor.ts';
 import type { EditorSelection, StoreChange } from './mapStore.ts';
 
 export interface OverlayOptions {
@@ -24,13 +25,14 @@ export interface OverlayOptions {
 export class MapOverlay {
   private collidersRoot?: TransformNode;
   private selectionNode?: TransformNode;
-  private ghostNode?: TransformNode;
-  private ghostArchetypeId?: string;
+  private readonly ghost: PropGhostController;
   private brushRing?: LinesMesh;
   private testRoot?: TransformNode;
   private readonly ownedMats: StandardMaterial[] = [];
 
-  constructor(private readonly scene: Scene) {}
+  constructor(private readonly scene: Scene) {
+    this.ghost = new PropGhostController(scene);
+  }
 
   sync(
     map: MapDef,
@@ -46,36 +48,7 @@ export class MapOverlay {
   }
 
   setGhost(archetypeId: string | undefined, catalog: PropCatalog, pos?: Vec3): void {
-    const arch = archetypeId ? catalog[archetypeId] : undefined;
-    if (!archetypeId || !pos || !arch || arch.colliders.length === 0) {
-      this.ghostNode?.dispose(false, true);
-      this.ghostNode = undefined;
-      this.ghostArchetypeId = undefined;
-      return;
-    }
-
-    if (this.ghostNode && this.ghostArchetypeId === archetypeId) {
-      this.ghostNode.position.set(pos.x, pos.y, pos.z);
-      return;
-    }
-
-    this.ghostNode?.dispose(false, true);
-    const root = new TransformNode('editor-ghost', this.scene);
-    root.position.set(pos.x, pos.y, pos.z);
-    const mat = new StandardMaterial('editor-ghost-mat', this.scene);
-    mat.diffuseColor = new Color3(0.45, 0.92, 1);
-    mat.alpha = 0.45;
-    mat.specularColor = Color3.Black();
-
-    arch.colliders.forEach((part, idx) => {
-      const mesh = buildColliderMesh(`ghost-${idx}`, part, this.scene);
-      if (!mesh) return;
-      mesh.parent = root;
-      mesh.isPickable = false;
-      mesh.material = mat;
-    });
-    this.ghostNode = root;
-    this.ghostArchetypeId = archetypeId;
+    this.ghost.set(archetypeId, catalog, pos);
   }
 
   setBrushRing(pos?: Vec3, radius?: number, terrain?: TerrainDef): void {
@@ -156,7 +129,7 @@ export class MapOverlay {
   dispose(): void {
     this.collidersRoot?.dispose(false, true);
     this.selectionNode?.dispose(false, true);
-    this.ghostNode?.dispose(false, true);
+    this.ghost.dispose();
     this.brushRing?.dispose();
     this.testRoot?.dispose(false, true);
     for (const m of this.ownedMats) m.dispose();
@@ -213,27 +186,6 @@ export class MapOverlay {
     if (!selection || selection.kind !== 'prop') return;
     const prop = map.props.find(p => p.id === selection.id);
     if (!prop) return;
-    const arch = catalog[prop.archetype];
-    if (!arch || arch.colliders.length === 0) return;
-
-    const root = new TransformNode('editor-selection', this.scene);
-    root.position.set(prop.pos.x, prop.pos.y, prop.pos.z);
-    root.rotation.set(prop.rotX ?? 0, prop.rotY ?? 0, prop.rotZ ?? 0);
-    if (prop.scale) root.scaling.set(prop.scale.x, prop.scale.y, prop.scale.z);
-
-    const mat = new StandardMaterial('editor-sel-mat', this.scene);
-    mat.emissiveColor = new Color3(0.43, 0.91, 1);
-    mat.disableLighting = true;
-    mat.wireframe = true;
-
-    arch.colliders.forEach((part, idx) => {
-      const mesh = buildColliderMesh(`sel-${idx}`, part, this.scene);
-      if (!mesh) return;
-      mesh.parent = root;
-      mesh.isPickable = false;
-      mesh.scaling.scaleInPlace(1.03);
-      mesh.material = mat;
-    });
-    this.selectionNode = root;
+    this.selectionNode = createPropSelectionHighlight(this.scene, prop, catalog);
   }
 }

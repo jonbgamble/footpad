@@ -83,8 +83,12 @@ export function createUnitMode(): EditorMode {
         }
         function update(next: UnitAppearance, rebuild = true) {
           edit()[select.value] = next;
+          if (JSON.stringify(state.draft!.custom) === JSON.stringify(data.custom)) delete state.draft;
           if (rebuild) render();
-          else preview.show(data.catalog, next, select.value).catch(report);
+          else {
+            status();
+            preview.show(data.catalog, next, select.value).catch(report);
+          }
         }
         function render(name = select.value) {
           const { defaults, catalog } = data;

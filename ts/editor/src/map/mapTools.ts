@@ -5,6 +5,7 @@ import type { MapRenderer } from 'client/mapRenderer';
 import type { TerrainDef } from 'lib/map';
 import type { Vec3 } from 'lib/math';
 import { DEFAULT_UNIT_HEIGHT, DEFAULT_UNIT_RADIUS, unitToVolume } from 'lib/tacticalWorld';
+import { pickWalkablePoint as sharedPickWalkablePoint } from '../propEditor.ts';
 import type { MapOverlay } from './mapOverlay.ts';
 import type { MapStore } from './mapStore.ts';
 
@@ -37,29 +38,12 @@ export interface MapTool {
   onPointerUp?(ctx: ToolContext): void;
 }
 
-function snapCoord(v: number, step: number): number {
-  return step > 0 ? Math.round(v / step) * step : Math.round(v * 100) / 100;
-}
-
 function pickWalkablePoint(ctx: ToolContext, x: number, y: number, ignorePropId?: string): Vec3 | undefined {
-  const renderer = ctx.getRenderer();
-  if (!renderer) return undefined;
-  const pick = ctx.scene.pick(
-    x,
-    y,
-    (m: AbstractMesh) =>
-      renderer.isWalkable(m)
-      && (!ignorePropId || (m.metadata as { propId?: string } | null)?.propId !== ignorePropId),
-  );
-  if (!pick?.hit || !pick.pickedPoint) return undefined;
-  const px = snapCoord(pick.pickedPoint.x, ctx.gridSnap);
-  const pz = snapCoord(pick.pickedPoint.z, ctx.gridSnap);
-  const world = ctx.store.snapshot.world;
-  const py = ctx.snapToGround
-    ? ((world.sampleGround(px, pz, pick.pickedPoint.y + 0.25, ignorePropId)
-      ?? world.sampleGround(px, pz, undefined, ignorePropId))?.y ?? pick.pickedPoint.y)
-    : pick.pickedPoint.y;
-  return { x: px, y: Math.round(py * 100) / 100, z: pz };
+  return sharedPickWalkablePoint(ctx.scene, ctx.getRenderer(), ctx.store.snapshot.world, x, y, {
+    gridSnap: ctx.gridSnap,
+    snapToGround: ctx.snapToGround,
+    ignorePropId,
+  });
 }
 
 export function createSelectTool(): MapTool {

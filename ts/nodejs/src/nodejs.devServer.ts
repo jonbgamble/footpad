@@ -66,6 +66,7 @@ interface ServerConfig {
   manifestPath: string;
   htmlOutDir: string;
   mapsDir: string;
+  encountersDir: string;
   host: string;
   port: number;
   logUrl?: string;
@@ -86,6 +87,7 @@ function readConfig(argv: string[]): ServerConfig {
     manifestPath: join(outDir, 'manifest.json'),
     htmlOutDir: join(outDir, 'html'),
     mapsDir: join(outDir, 'maps'),
+    encountersDir: join(outDir, 'encounters'),
     host,
     port,
     logUrl,
@@ -222,40 +224,44 @@ function createHandler(cfg: ServerConfig) {
     return template.replace('<!-- FOOTPAD_ASSETS -->', headTags);
   }
 
-  async function handleDevMaps(
+  async function handleDevCollection(
+    prefix: string,
+    dir: string,
+    listKey: string,
+    exclude: (name: string) => boolean,
     pathname: string,
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<boolean> {
-    if (pathname === '/dev/maps' && req.method === 'GET') {
-      const entries = await readdir(cfg.mapsDir).catch(() => [] as string[]);
-      const maps = entries
-        .filter(f => f.endsWith('.json') && f !== 'props.json')
+    if (pathname === prefix && req.method === 'GET') {
+      const entries = await readdir(dir).catch(() => [] as string[]);
+      const items = entries
+        .filter(f => f.endsWith('.json') && !exclude(f))
         .map(f => f.slice(0, -5))
         .sort();
-      sendJson(res, 200, { maps });
+      sendJson(res, 200, { [listKey]: items });
       return true;
     }
 
-    if (pathname.startsWith('/dev/maps/') && req.method === 'PUT') {
-      const id = pathname.slice('/dev/maps/'.length);
-      if (!VALID_MAP_ID.test(id) || id === 'props') {
-        sendJson(res, 400, { error: 'Invalid map id' });
+    if (pathname.startsWith(`${prefix}/`) && req.method === 'PUT') {
+      const id = pathname.slice(prefix.length + 1);
+      if (!VALID_MAP_ID.test(id) || exclude(`${id}.json`)) {
+        sendJson(res, 400, { error: `Invalid ${listKey} id` });
         return true;
       }
       try {
         const parsed = JSON.parse(await readBody(req));
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          sendJson(res, 400, { error: 'Map payload must be a JSON object' });
+          sendJson(res, 400, { error: 'Payload must be a JSON object' });
           return true;
         }
         parsed.id = id;
-        await mkdir(cfg.mapsDir, { recursive: true });
-        const target = join(cfg.mapsDir, `${id}.json`);
+        await mkdir(dir, { recursive: true });
+        const target = join(dir, `${id}.json`);
         const tmp = `${target}.tmp`;
         await writeFile(tmp, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
         await rename(tmp, target);
-        console.log(`Saved 'www/maps/${id}.json'`);
+        console.log(`Saved 'www/${listKey}/${id}.json'`);
         sendJson(res, 200, { ok: true, id });
       } catch (err) {
         sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid JSON' });
@@ -279,7 +285,14 @@ function createHandler(cfg: ServerConfig) {
 
     if (pathname === '/dev/appearances' && req.method === 'PUT') return saveAppearances(req, res);
     if (pathname === '/dev/maps' || pathname.startsWith('/dev/maps/')) {
-      if (await handleDevMaps(pathname, req, res)) return;
+      if (await handleDevCollection('/dev/maps', cfg.mapsDir, 'maps', f => f === 'props.json', pathname, req, res)) {
+        return;
+      }
+    }
+    if (pathname === '/dev/encounters' || pathname.startsWith('/dev/encounters/')) {
+      if (await handleDevCollection('/dev/encounters', cfg.encountersDir, 'encounters', () => false, pathname, req, res)) {
+        return;
+      }
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {

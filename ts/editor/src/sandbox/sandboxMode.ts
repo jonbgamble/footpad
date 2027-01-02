@@ -1,6 +1,6 @@
 import { mountClient } from 'client/mountClient';
-import { DEFAULT_SANDBOX_MAP } from 'lib/mapLoader';
-import { fetchServerMapList } from '../map/fileIo.ts';
+import { DEFAULT_SANDBOX_ENCOUNTER } from 'lib/mapLoader';
+import { fetchServerEncounterList } from '../map/fileIo.ts';
 import type { EditorMode } from '../mode.ts';
 import { wrapSelectStepper } from '../selectStepper.ts';
 import { createSandboxActorFactory } from './appearance.jig.ts';
@@ -25,24 +25,24 @@ export function createSandboxMode(): EditorMode {
       ctx.docStatus.className = '';
       ctx.docStatus.textContent = '';
 
-      // Topbar mode controls: encounter/map selector + reset button
-      const mapSelect = document.createElement('select');
-      mapSelect.setAttribute('aria-label', 'Encounter');
-      const mapStepper = wrapSelectStepper(mapSelect);
-      const addMapOption = (id: string) => {
+      // Topbar mode controls: encounter selector + reset button
+      const encSelect = document.createElement('select');
+      encSelect.setAttribute('aria-label', 'Encounter');
+      const encStepper = wrapSelectStepper(encSelect);
+      const addEncOption = (id: string) => {
         const opt = document.createElement('option');
         opt.value = id;
         opt.textContent = id;
-        mapSelect.append(opt);
+        encSelect.append(opt);
       };
-      addMapOption(DEFAULT_SANDBOX_MAP);
-      mapStepper.sync();
+      addEncOption(DEFAULT_SANDBOX_ENCOUNTER);
+      encStepper.sync();
 
       const resetBtn = document.createElement('button');
       resetBtn.type = 'button';
       resetBtn.textContent = 'Reset';
 
-      ctx.fileActions.append(mapStepper.element, resetBtn);
+      ctx.fileActions.append(encStepper.element, resetBtn);
 
       const worldDebugHost = document.createElement('div');
       ctx.rightPanel.append(worldDebugHost);
@@ -50,13 +50,13 @@ export function createSandboxMode(): EditorMode {
       let unmountWorldDebug: (() => void) | undefined;
       const client = mountClient(ctx.stage, {
         actorFactory: createSandboxActorFactory(),
-        onWorldLoaded(world, catalog, map) {
-          if (mapSelect.value !== map.id) {
-            if (![...mapSelect.options].some(o => o.value === map.id)) addMapOption(map.id);
-            mapSelect.value = map.id;
-            mapStepper.sync();
+        onWorldLoaded(world, catalog, map, encounterId) {
+          if (encSelect.value !== encounterId) {
+            if (![...encSelect.options].some(o => o.value === encounterId)) addEncOption(encounterId);
+            encSelect.value = encounterId;
+            encStepper.sync();
           }
-          ctx.docStatus.textContent = map.id;
+          ctx.docStatus.textContent = `${encounterId} (${map.id})`;
           unmountWorldDebug?.();
           unmountWorldDebug = mountWorldDebug(
             worldDebugHost,
@@ -69,20 +69,20 @@ export function createSandboxMode(): EditorMode {
         },
       });
 
-      mapSelect.addEventListener('change', () => {
-        if (mapSelect.value) client.startMission(mapSelect.value);
+      encSelect.addEventListener('change', () => {
+        if (encSelect.value) client.startMission(encSelect.value);
       });
       resetBtn.addEventListener('click', () => {
-        client.startMission(mapSelect.value || DEFAULT_SANDBOX_MAP);
+        client.startMission(encSelect.value || DEFAULT_SANDBOX_ENCOUNTER);
       });
 
-      fetchServerMapList().then(list => {
+      fetchServerEncounterList().then(list => {
         if (!list) return;
-        const cur = client.activeMapId ?? mapSelect.value ?? DEFAULT_SANDBOX_MAP;
-        mapSelect.replaceChildren();
-        for (const id of [...new Set([cur, ...list])].sort()) addMapOption(id);
-        mapSelect.value = cur;
-        mapStepper.sync();
+        const cur = client.activeEncounterId ?? encSelect.value ?? DEFAULT_SANDBOX_ENCOUNTER;
+        encSelect.replaceChildren();
+        for (const id of [...new Set([cur, ...list])].sort()) addEncOption(id);
+        encSelect.value = cur;
+        encStepper.sync();
       });
 
       // Bottom strip: shortcut hint + live shard/HUD event log

@@ -16,7 +16,8 @@
       "/www/anim/**",
       "/www/tex/**",
       "/www/bundles/**",
-      "/www/maps/**"
+      "/www/maps/**",
+      "/www/encounters/**"
     ]
   }
 }

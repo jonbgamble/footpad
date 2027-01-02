@@ -1,6 +1,5 @@
-import type { ZoneDef } from './encounter.ts';
 import type { UnitId, UnitState } from './gameJunk.ts';
-import { type CompiledCollider, compileProp, cylinderIntersectsCollider, EPS, pointInZone, raycastCollider,
+import { type CompiledCollider, compileProp, cylinderIntersectsCollider, EPS, raycastCollider,
   raycastCylinder, rayIntersectsAabb } from './geometry.ts';
 import { type MapDef, type MapDynamicState, type PropCatalog, type PropInstance,
   TacticalLayer } from './map.ts';
@@ -310,10 +309,6 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     return findPathOnWorld({ sampleGround, canStandAt }, from, to, radius, height, options);
   }
 
-  function zonesAt(point: Vec3): ZoneDef[] {
-    return map.zones.filter(z => pointInZone(point, z.shape));
-  }
-
   function setPropActive(propId: string, active: boolean): void {
     if (active) disabledProps.delete(propId);
     else disabledProps.add(propId);
@@ -349,7 +344,6 @@ export function createTacticalWorld(map: MapDef, catalog: PropCatalog): Tactical
     checkLos,
     canStandAt,
     findPath,
-    zonesAt,
     setPropActive,
     upsertDynamicProp,
     removeDynamicProp,

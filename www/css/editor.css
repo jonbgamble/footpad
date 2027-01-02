@@ -68,8 +68,8 @@ body {
   border-color: #3d4f6a;
 }
 
-#mode-tabs > button:hover:not(:disabled),
-.btn-group > button:hover:not(:disabled) {
+#mode-tabs > button:hover:not(:disabled, .active),
+.btn-group > button:hover:not(:disabled, .active) {
   position: relative;
   z-index: 1;
   background: #33425b;
@@ -79,7 +79,7 @@ body {
 .btn-group > button.active {
   position: relative;
   z-index: 2;
-  background: rgba(110, 231, 255, 0.2);
+  background: #47688a;
   border-color: #6ee7ff;
 }
 
@@ -245,14 +245,9 @@ body[data-mode='units'] #model label {
   flex-shrink: 0;
 }
 
-body[data-mode='units'] #model label:has(input) {
+body[data-mode='units'] #model label:has(.color-swatch) {
   grid-template-columns: minmax(0, 1fr) 96px;
   overflow-wrap: anywhere;
-}
-
-body[data-mode='units'] input[type='color'] {
-  padding: 0 2px;
-  width: 100%;
 }
 
 body[data-mode='units'] #sidebar-right > output {
@@ -461,12 +456,81 @@ body[data-mode='units'] #sidebar-right > output:empty {
   background: rgba(239, 68, 68, 0.18);
 }
 
-.panel button.swatch {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+.color-swatch {
+  display: flex;
+  min-height: 22px;
+}
+
+.color-swatch > button {
+  flex: 1;
+}
+
+.color-swatch > button:disabled {
+  pointer-events: none;
+}
+
+.color-tip,
+.color-picker {
+  inset: auto;
+  margin: 0;
+  color: #e2e8f0;
+  background: #0f141d;
+  border: 1px solid #3d4f6a;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.color-tip {
+  padding: 3px 7px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.color-tip > small {
+  display: block;
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.color-picker {
+  width: 240px;
+  padding: 10px;
+}
+
+.color-picker:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.color-picker > .btn-group > button {
+  flex: 1;
+}
+
+.color-channel {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-channel > input[type='range'] {
   padding: 0;
-  border-radius: 50%;
+  accent-color: #6ee7ff;
+}
+
+.color-picker > .color-hex[aria-invalid='true'] {
+  background: #7f1d1d;
+}
+
+.color-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.panel .color-actions > button {
+  min-height: 32px;
 }
 
 .event-log {

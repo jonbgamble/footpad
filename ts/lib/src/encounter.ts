@@ -169,3 +169,53 @@ export function pickNextWaypointNode(
   }
   return candidates[candidates.length - 1]!.to;
 }
+
+export function parseEncounterDef(raw: unknown): EncounterDef {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Encounter JSON must be an object');
+  }
+  const e = raw as Partial<EncounterDef>;
+  if (typeof e.id !== 'string' || !e.id.trim() || typeof e.mapId !== 'string' || !e.mapId.trim()) {
+    throw new Error('Invalid EncounterDef JSON: missing required id or mapId');
+  }
+  return {
+    id: e.id,
+    mapId: e.mapId,
+    missionType: e.missionType ?? 'assault',
+    ...(e.title ? { title: e.title } : {}),
+    ...(e.contactId ? { contactId: e.contactId } : {}),
+    ...(Array.isArray(e.props) && e.props.length > 0 ? { props: e.props } : {}),
+    zones: Array.isArray(e.zones) ? e.zones : [],
+    pods: Array.isArray(e.pods) ? e.pods : [],
+    objectives: Array.isArray(e.objectives) ? e.objectives : [{ id: 'obj-clear', kind: 'defeat' }],
+  };
+}
+
+/**
+ * Returns human-readable validation issues for an `EncounterDef` (empty when valid).
+ */
+export function validateEncounterDef(enc: EncounterDef): string[] {
+  const issues: string[] = [];
+  if (!enc.zones.some(z => z.kind === 'deploy')) {
+    issues.push('Missing deploy zone');
+  }
+  if (enc.pods.length === 0) {
+    issues.push('No enemy pods placed');
+  }
+  for (const pod of enc.pods) {
+    if (pod.units.length === 0) {
+      issues.push(`Pod "${pod.id}" has no units`);
+    }
+    const g = pod.waypointGraph;
+    if (!g) continue;
+    if (pod.startNodeId && !Object.hasOwn(g.nodes, pod.startNodeId)) {
+      issues.push(`Pod "${pod.id}" start node "${pod.startNodeId}" missing`);
+    }
+    for (const edge of g.edges) {
+      if (!Object.hasOwn(g.nodes, edge.from) || !Object.hasOwn(g.nodes, edge.to)) {
+        issues.push(`Pod "${pod.id}" has dangling edge ${edge.from}→${edge.to}`);
+      }
+    }
+  }
+  return issues;
+}

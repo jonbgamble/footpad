@@ -47,7 +47,6 @@ export function createBlankMap(
     bounds: { min: { x: -hw, y: -1, z: -hd }, max: { x: hw, y: 12, z: hd } },
     terrain,
     props: [],
-    zones: [],
   };
 }
 
@@ -259,27 +258,6 @@ function cloneMap(map: MapDef): MapDef {
       pos: { ...p.pos },
       ...(p.scale ? { scale: { ...p.scale } } : {}),
     })),
-    zones: map.zones.map(z => ({
-      ...z,
-      shape: z.shape.kind === 'box'
-        ? { kind: 'box', min: { ...z.shape.min }, max: { ...z.shape.max } }
-        : z.shape.kind === 'cylinder'
-        ? { kind: 'cylinder', base: { ...z.shape.base }, radius: z.shape.radius, height: z.shape.height }
-        : {
-          kind: 'polygon',
-          minY: z.shape.minY,
-          maxY: z.shape.maxY,
-          points: z.shape.points.map(pt => ({ ...pt })),
-        },
-      ...(z.tags ? { tags: [...z.tags] } : {}),
-    })),
-    ...(map.waypoints
-      ? {
-        waypoints: Object.fromEntries(
-          Object.entries(map.waypoints).map(([k, pts]) => [k, pts.map(p => ({ ...p }))]),
-        ),
-      }
-      : {}),
   };
 }
 
